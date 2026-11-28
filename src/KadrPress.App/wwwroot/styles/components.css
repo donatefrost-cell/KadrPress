@@ -65,7 +65,8 @@
 }
 
 .btn-tonal:hover:not(:disabled) {
-  filter: brightness(1.06);
+  background: var(--md-sys-color-secondary-container);
+  filter: brightness(1.07);
 }
 
 .btn-primary {
@@ -76,8 +77,9 @@
 }
 
 .btn-primary:hover:not(:disabled) {
+  background: var(--md-sys-color-primary);
   box-shadow: var(--md-elev-2);
-  filter: brightness(1.05);
+  filter: brightness(1.07);
 }
 
 .btn-saved {
@@ -86,10 +88,20 @@
   color: var(--md-sys-color-on-saved-container);
 }
 
+.btn-saved:hover:not(:disabled) {
+  background: var(--md-sys-color-saved-container);
+  filter: brightness(1.07);
+}
+
 .btn-danger {
   border-color: transparent;
   background: var(--md-sys-color-error-container);
   color: var(--md-sys-color-on-error-container);
+}
+
+.btn-danger:hover:not(:disabled) {
+  background: var(--md-sys-color-error-container);
+  filter: brightness(1.07);
 }
 
 .btn-ghost {
@@ -934,6 +946,7 @@ input[type="range"].studio-range {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  flex-shrink: 0;
 }
 
 /* Command Drawer */
@@ -958,6 +971,7 @@ input[type="range"].studio-range {
   white-space: pre-wrap;
   word-break: break-all;
   user-select: text;
+  flex-shrink: 0;
 }
 
 .cmd-drawer.open {
