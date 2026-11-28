@@ -40,6 +40,10 @@ public sealed class CompressionRunner
 
         try
         {
+            var tempDir = Path.GetDirectoryName(plan.TempOutputPath);
+            if (!string.IsNullOrWhiteSpace(tempDir))
+                Directory.CreateDirectory(tempDir);
+
             var runOk = await ExecutePlanPassesAsync(plan, locations.FfmpegPath!, progress, ct);
             if (!runOk.Success && plan.Compatibility.Encoder.IsHardware && !ct.IsCancellationRequested)
             {

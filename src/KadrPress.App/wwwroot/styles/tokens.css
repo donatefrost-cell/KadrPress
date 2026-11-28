@@ -1,39 +1,67 @@
 :root {
-  --bg-base: #161920;
-  --bg-deck: #1D222B;
-  --bg-well: #12151B;
-  --bg-control: #262C38;
-  --bg-control-hover: #2F3746;
-  --bg-elevated: #232934;
+  /* Default Material You Dark Tonal Tokens (overridden dynamically by theme-m3.js) */
+  --md-sys-color-surface-dim: #101116;
+  --md-sys-color-surface: #14151B;
+  --md-sys-color-surface-container-lowest: #0E0F14;
+  --md-sys-color-surface-container-low: #1B1C24;
+  --md-sys-color-surface-container: #20222B;
+  --md-sys-color-surface-container-high: #2A2C37;
+  --md-sys-color-surface-container-highest: #353744;
 
-  --border-hairline: rgba(255, 255, 255, 0.08);
-  --border-strong: rgba(255, 255, 255, 0.16);
-  --border-focus: rgba(79, 139, 255, 0.6);
+  --md-sys-color-on-surface: #E5E6F0;
+  --md-sys-color-on-surface-variant: #C2C4D4;
+  --md-sys-color-outline: #8D8FA3;
+  --md-sys-color-outline-variant: #444656;
 
-  --ink-primary: #F1F4F9;
-  --ink-secondary: #9AA4B5;
-  --ink-muted: #6C7689;
+  --md-sys-color-primary: #C4C0FF;
+  --md-sys-color-on-primary: #2B2469;
+  --md-sys-color-primary-container: #423B82;
+  --md-sys-color-on-primary-container: #E3DFFF;
 
-  --accent-primary: #4F8BFF;
-  --accent-primary-hover: #6499FF;
-  --accent-primary-soft: rgba(79, 139, 255, 0.14);
+  --md-sys-color-secondary: #C6C3DD;
+  --md-sys-color-on-secondary: #2E2D42;
+  --md-sys-color-secondary-container: #454459;
+  --md-sys-color-on-secondary-container: #E2DFF9;
 
-  --accent-gpu: #D9A441;
-  --accent-gpu-soft: rgba(217, 164, 65, 0.14);
+  --md-sys-color-tertiary: #EBB8D0;
+  --md-sys-color-on-tertiary: #472538;
+  --md-sys-color-tertiary-container: #603B4F;
+  --md-sys-color-on-tertiary-container: #FFD8E8;
 
-  --accent-saved: #38C985;
-  --accent-saved-soft: rgba(56, 201, 133, 0.14);
+  --md-sys-color-error: #FFB4AB;
+  --md-sys-color-on-error: #690005;
+  --md-sys-color-error-container: #93000A;
+  --md-sys-color-on-error-container: #FFDAD6;
 
-  --accent-danger: #E85D68;
-  --accent-danger-soft: rgba(232, 93, 104, 0.14);
+  --md-sys-color-saved: #7CE0A6;
+  --md-sys-color-saved-container: #174A31;
+  --md-sys-color-on-saved-container: #B7F4CE;
 
+  --md-sys-color-warn: #F2C97D;
+  --md-sys-color-warn-container: #4A3711;
+  --md-sys-color-on-warn-container: #FDE3B0;
+
+  --md-sys-color-scrim: rgba(0, 0, 0, 0.56);
+  --md-sys-state-hover: rgba(255, 255, 255, 0.08);
+  --md-sys-state-pressed: rgba(255, 255, 255, 0.14);
+
+  /* Material Design 3 Shape Scale */
+  --md-shape-xs: 8px;
+  --md-shape-sm: 10px;
+  --md-shape-md: 16px;
+  --md-shape-lg: 24px;
+  --md-shape-xl: 28px;
+  --md-shape-full: 9999px;
+
+  /* Typography */
   --font-ui: 'Segoe UI Variable Text', 'Segoe UI Variable', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --font-display: 'Segoe UI Variable Display', 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
   --font-mono: 'Cascadia Mono', 'Consolas', monospace;
 
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
-  --shadow-deck: 0 10px 30px rgba(0, 0, 0, 0.35);
+  /* M3 Elevation */
+  --md-elev-1: 0 2px 6px rgba(0, 0, 0, 0.14), 0 1px 2px rgba(0, 0, 0, 0.18);
+  --md-elev-2: 0 6px 16px rgba(0, 0, 0, 0.22), 0 2px 6px rgba(0, 0, 0, 0.16);
+  --md-elev-3: 0 12px 32px rgba(0, 0, 0, 0.28), 0 4px 10px rgba(0, 0, 0, 0.18);
 }
 
 *, *::before, *::after {
@@ -46,13 +74,14 @@ html, body {
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background: var(--bg-base);
-  color: var(--ink-primary);
+  background: var(--md-sys-color-surface);
+  color: var(--md-sys-color-on-surface);
   font-family: var(--font-ui);
   font-size: 13px;
   line-height: 1.45;
   -webkit-font-smoothing: antialiased;
   user-select: none;
+  transition: background-color 220ms ease, color 180ms ease;
 }
 
 .mono {
@@ -61,8 +90,8 @@ html, body {
 }
 
 ::-webkit-scrollbar {
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
 }
 
 ::-webkit-scrollbar-track {
@@ -70,10 +99,10 @@ html, body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.14);
-  border-radius: 99px;
+  background: var(--md-sys-color-outline-variant);
+  border-radius: var(--md-shape-full);
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.25);
+  background: var(--md-sys-color-outline);
 }

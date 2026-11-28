@@ -89,6 +89,11 @@ $sc.IconLocation = "$IcoPath,0"
 $sc.Description = "КадрПресс — Студия сжатия видео"
 $sc.Save()
 
+$DefaultVideosOutDir = Join-Path ([Environment]::GetFolderPath("MyVideos")) "КадрПресс"
+if (-not (Test-Path $DefaultVideosOutDir)) {
+    New-Item -ItemType Directory -Path $DefaultVideosOutDir -Force | Out-Null
+}
+
 Write-Host "[6/6] Сборка и регистрация Sparse MSIX для главного меню Windows 11..." -ForegroundColor Cyan
 $sdkBin = "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64"
 $makeAppx = Join-Path $sdkBin "makeappx.exe"

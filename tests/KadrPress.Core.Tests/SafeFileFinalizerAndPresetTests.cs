@@ -74,4 +74,25 @@ public class SafeFileFinalizerAndPresetTests : IDisposable
         Assert.True(File.Exists(result.FinalPath));
         Assert.Equal(1200, new FileInfo(result.FinalPath).Length);
     }
+
+    [Fact]
+    public void LoadUserConfig_MigratesV1SameFolderToDedicatedFolder()
+    {
+        var catalog = new PresetCatalog(_tempDir);
+        File.WriteAllText(catalog.ConfigFilePath, """
+        {
+          "lastUsedSettings": {
+            "outputFolderMode": "sameFolder",
+            "customOutputFolder": ""
+          }
+        }
+        """);
+
+        var loaded = catalog.LoadUserConfig();
+
+        Assert.Equal(2, loaded.SchemaVersion);
+        Assert.Equal(OutputFolderMode.DedicatedFolder, loaded.LastUsedSettings.OutputFolderMode);
+        Assert.Equal("system", loaded.ThemeSeed);
+        Assert.Equal("dark", loaded.ThemeMode);
+    }
 }

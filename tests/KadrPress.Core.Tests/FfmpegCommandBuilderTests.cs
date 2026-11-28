@@ -159,4 +159,41 @@ public class FfmpegCommandBuilderTests
         var plan90 = FfmpegCommandBuilder.Build(SampleProbe(), settingsCap90, RtxCaps);
         Assert.DoesNotContain("-vf", plan90.Passes[0].Arguments);
     }
+
+    [Fact]
+    public void OutputFolderResolution_DefaultsToDedicatedFolder_AndRespectsCustomAndReplaceModes()
+    {
+        var probe = SampleProbe();
+        var def = new CompressionSettings();
+        Assert.Equal(OutputFolderMode.DedicatedFolder, def.OutputFolderMode);
+
+        var dedicatedPath = FfmpegCommandBuilder.ResolveDesiredFinalPath(probe, def, OutputContainer.Mp4);
+        Assert.Equal(
+            Path.Combine(FfmpegCommandBuilder.GetDefaultDedicatedFolder(), "gameplay clip_compressed.mp4"),
+            dedicatedPath);
+
+        var custom = new CompressionSettings
+        {
+            OutputFolderMode = OutputFolderMode.CustomFolder,
+            CustomOutputFolder = @"D:\CompressedOut",
+            CopySuffix = "_small"
+        };
+        Assert.Equal(
+            @"D:\CompressedOut\gameplay clip_small.mp4",
+            FfmpegCommandBuilder.ResolveDesiredFinalPath(probe, custom, OutputContainer.Mp4));
+
+        var same = new CompressionSettings { OutputFolderMode = OutputFolderMode.SameFolder };
+        Assert.Equal(
+            @"C:\My Videos\gameplay clip_compressed.mp4",
+            FfmpegCommandBuilder.ResolveDesiredFinalPath(probe, same, OutputContainer.Mp4));
+
+        var replace = new CompressionSettings
+        {
+            OutputAction = OutputAction.ReplaceOriginal,
+            OutputFolderMode = OutputFolderMode.DedicatedFolder
+        };
+        Assert.Equal(
+            @"C:\My Videos\gameplay clip.mp4",
+            FfmpegCommandBuilder.ResolveDesiredFinalPath(probe, replace, OutputContainer.Mp4));
+    }
 }

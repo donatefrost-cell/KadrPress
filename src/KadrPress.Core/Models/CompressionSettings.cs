@@ -125,8 +125,9 @@ public enum OutputAction
 [JsonConverter(typeof(JsonStringEnumConverter))]
 public enum OutputFolderMode
 {
-    SameFolder,
-    CustomFolder
+    DedicatedFolder,
+    CustomFolder,
+    SameFolder
 }
 
 public sealed class CompressionSettings
@@ -171,7 +172,7 @@ public sealed class CompressionSettings
 
     public OutputAction OutputAction { get; set; } = OutputAction.SaveCopy;
     public string CopySuffix { get; set; } = "_compressed";
-    public OutputFolderMode OutputFolderMode { get; set; } = OutputFolderMode.SameFolder;
+    public OutputFolderMode OutputFolderMode { get; set; } = OutputFolderMode.DedicatedFolder;
     public string CustomOutputFolder { get; set; } = "";
     public bool RecycleOriginalOnReplace { get; set; } = true;
     public bool AutoCopyToClipboard { get; set; }

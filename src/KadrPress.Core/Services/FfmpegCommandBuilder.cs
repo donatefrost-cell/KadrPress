@@ -20,14 +20,26 @@ public sealed record FfmpegExecutionPlan(
 
 public static class FfmpegCommandBuilder
 {
+    public static string GetDefaultDedicatedFolder() =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "КадрПресс");
+
+    public static string ResolveCopyOutputDirectory(VideoProbeInfo probe, CompressionSettings settings)
+    {
+        var sourceDir = Path.GetDirectoryName(probe.FilePath) ?? Environment.CurrentDirectory;
+        return settings.OutputFolderMode switch
+        {
+            OutputFolderMode.DedicatedFolder => GetDefaultDedicatedFolder(),
+            OutputFolderMode.CustomFolder when !string.IsNullOrWhiteSpace(settings.CustomOutputFolder) => settings.CustomOutputFolder.Trim(),
+            OutputFolderMode.CustomFolder => GetDefaultDedicatedFolder(),
+            OutputFolderMode.SameFolder => sourceDir,
+            _ => GetDefaultDedicatedFolder()
+        };
+    }
+
     public static string ResolveDesiredFinalPath(VideoProbeInfo probe, CompressionSettings settings, OutputContainer container)
     {
         var ext = CodecCompatibility.GetContainerExtension(container);
         var sourceDir = Path.GetDirectoryName(probe.FilePath) ?? Environment.CurrentDirectory;
-        var outDir = settings.OutputFolderMode == OutputFolderMode.CustomFolder
-                     && !string.IsNullOrWhiteSpace(settings.CustomOutputFolder)
-            ? settings.CustomOutputFolder
-            : sourceDir;
 
         var stem = Path.GetFileNameWithoutExtension(probe.FilePath);
         if (settings.OutputAction == OutputAction.ReplaceOriginal)
@@ -35,6 +47,7 @@ public static class FfmpegCommandBuilder
             return Path.Combine(sourceDir, $"{stem}{ext}");
         }
 
+        var outDir = ResolveCopyOutputDirectory(probe, settings);
         var suffix = string.IsNullOrWhiteSpace(settings.CopySuffix) ? "_compressed" : settings.CopySuffix.Trim();
         return Path.Combine(outDir, $"{stem}{suffix}{ext}");
     }

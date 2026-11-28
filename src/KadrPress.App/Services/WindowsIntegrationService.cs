@@ -63,6 +63,38 @@ public sealed class WindowsIntegrationService
         });
     }
 
+    public static void OpenFolderInExplorer(string folderPath)
+    {
+        if (string.IsNullOrWhiteSpace(folderPath)) return;
+        Directory.CreateDirectory(folderPath);
+        Process.Start(new ProcessStartInfo
+        {
+            FileName = "explorer.exe",
+            Arguments = $"\"{folderPath}\"",
+            UseShellExecute = true
+        });
+    }
+
+    public static string GetWindowsAccentColorHex()
+    {
+        try
+        {
+            using var dwm = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\DWM");
+            var raw = dwm?.GetValue("AccentColor");
+            if (raw is int iVal)
+            {
+                uint abgr = unchecked((uint)iVal);
+                byte r = (byte)(abgr & 0xFF);
+                byte g = (byte)((abgr >> 8) & 0xFF);
+                byte b = (byte)((abgr >> 16) & 0xFF);
+                return $"#{r:X2}{g:X2}{b:X2}";
+            }
+        }
+        catch { }
+
+        return "#4F8BFF";
+    }
+
     public async Task<IntegrationStatus> GetIntegrationStatusAsync()
     {
         bool classicInstalled = false;

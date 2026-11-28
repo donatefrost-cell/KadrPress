@@ -70,8 +70,12 @@ public class RealFfmpegIntegrationTests : IDisposable
         var finalizer = new SafeFileFinalizer(ffprobe, p => File.Delete(p));
         var runner = new CompressionRunner(ffprobe, finalizer);
 
-        // 1. Balance H.265 NVENC
+        var autoOutDir = Path.Combine(_workDir, "auto_created_out");
+
+        // 1. Balance H.265 NVENC (into not-yet-existing CustomFolder to test auto-creation)
         var h265Settings = PresetCatalog.FindBuiltIn("balance_h265")!.Settings.Clone();
+        h265Settings.OutputFolderMode = OutputFolderMode.CustomFolder;
+        h265Settings.CustomOutputFolder = autoOutDir;
         h265Settings.CopySuffix = "_h265";
         double maxProgress = 0;
         var rHevc = await runner.RunAsync(probe, h265Settings, caps, loc,
@@ -79,11 +83,15 @@ public class RealFfmpegIntegrationTests : IDisposable
         Assert.True(rHevc.Succeeded, rHevc.ErrorMessage);
         Assert.False(rHevc.FallbackToCpuUsed);
         Assert.True(maxProgress >= 99.0);
-        Assert.True(File.Exists(rHevc.FinalizeResult!.FinalPath));
+        Assert.True(Directory.Exists(autoOutDir));
+        Assert.StartsWith(autoOutDir, rHevc.FinalizeResult!.FinalPath, StringComparison.OrdinalIgnoreCase);
+        Assert.True(File.Exists(rHevc.FinalizeResult.FinalPath));
         Assert.True(rHevc.FinalizeResult.OutputBytes < probe.FileSizeBytes);
 
         // 2. Max AV1 NVENC
         var av1Settings = PresetCatalog.FindBuiltIn("max_av1")!.Settings.Clone();
+        av1Settings.OutputFolderMode = OutputFolderMode.CustomFolder;
+        av1Settings.CustomOutputFolder = autoOutDir;
         av1Settings.CopySuffix = "_av1";
         var rAv1 = await runner.RunAsync(probe, av1Settings, caps, loc);
         Assert.True(rAv1.Succeeded, rAv1.ErrorMessage);
@@ -98,6 +106,8 @@ public class RealFfmpegIntegrationTests : IDisposable
             Acceleration = HardwareAcceleration.AutoGpu,
             VideoCodec = VideoCodec.H264,
             AudioBitrateKbps = 96,
+            OutputFolderMode = OutputFolderMode.CustomFolder,
+            CustomOutputFolder = autoOutDir,
             CopySuffix = "_1200kb_gpu"
         };
         var rTargetGpu = await runner.RunAsync(probe, targetNvenc, caps, loc);
@@ -114,6 +124,8 @@ public class RealFfmpegIntegrationTests : IDisposable
             VideoCodec = VideoCodec.H264,
             Speed = EncodingSpeed.Fastest,
             AudioBitrateKbps = 96,
+            OutputFolderMode = OutputFolderMode.CustomFolder,
+            CustomOutputFolder = autoOutDir,
             CopySuffix = "_1200kb_cpu"
         };
         var rTargetCpu = await runner.RunAsync(probe, targetCpu, caps, loc);

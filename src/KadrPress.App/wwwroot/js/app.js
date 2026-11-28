@@ -13,8 +13,11 @@
     selectedItemId: null,
     isEncoding: false,
     settings: defaultSettings(),
+    defaultOutputFolder: 'C:\\Users\\frost\\Videos\\КадрПресс',
+    windowsAccentHex: '#4F8BFF',
+    themeSeed: 'system',
+    themeMode: 'dark',
     estimate: null,
-    lastResultItem: null,
     useThumbFallback: false,
     suggestedRes: null
   };
@@ -55,7 +58,7 @@
       stripSubtitles: false,
       outputAction: 'SaveCopy',
       copySuffix: '_compressed',
-      outputFolderMode: 'SameFolder',
+      outputFolderMode: 'DedicatedFolder',
       customOutputFolder: '',
       recycleOriginalOnReplace: true,
       autoCopyToClipboard: false
@@ -70,7 +73,6 @@
     }
   }
 
-  // Formatters
   function formatBytes(bytes) {
     if (!bytes || bytes <= 0) return '0 МБ';
     if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} КБ`;
@@ -113,7 +115,77 @@
     }, 3600);
   }
 
-  // Host messages
+  // Resolve current copy destination folder for display & Open Folder
+  function getActiveCopyFolderPath() {
+    const s = state.settings;
+    if (s.outputFolderMode === 'CustomFolder' && s.customOutputFolder) {
+      return s.customOutputFolder;
+    }
+    if (s.outputFolderMode === 'SameFolder') {
+      const item = getSelectedItem();
+      if (item?.filePath) {
+        const idx = Math.max(item.filePath.lastIndexOf('\\'), item.filePath.lastIndexOf('/'));
+        if (idx > 0) return item.filePath.slice(0, idx);
+      }
+      return 'Папка исходного видео';
+    }
+    return state.defaultOutputFolder;
+  }
+
+  function applyAndPersistTheme(seedId, mode, notifyHost = true) {
+    state.themeSeed = seedId || 'system';
+    state.themeMode = mode === 'light' ? 'light' : 'dark';
+    const applied = window.KadrThemeM3.applyTheme(state.themeSeed, state.themeMode, state.windowsAccentHex);
+    renderThemeControls();
+    if (notifyHost) {
+      post('theme:update', {
+        themeSeed: state.themeSeed,
+        themeMode: state.themeMode,
+        surfaceHex: applied.surfaceHex
+      });
+    }
+  }
+
+  function renderThemeControls() {
+    const seeds = window.KadrThemeM3.getSeeds(state.windowsAccentHex);
+    const active = seeds.find((s) => s.id === state.themeSeed) || seeds[0];
+    $('themeActiveName').textContent = active.name;
+
+    const icon = $('iconThemeMode');
+    if (state.themeMode === 'light') {
+      icon.innerHTML = '<path d="M12 7c-2.76 0-5 2.24-5 5s2.24 5 5 5 5-2.24 5-5-2.24-5-5-5zM2 13h2c.55 0 1-.45 1-1s-.45-1-1-1H2c-.55 0-1 .45-1 1s.45 1 1 1zm18 0h2c.55 0 1-.45 1-1s-.45-1-1-1h-2c-.55 0-1 .45-1 1s.45 1 1 1zM11 2v2c0 .55.45 1 1 1s1-.45 1-1V2c0-.55-.45-1-1-1s-1 .45-1 1zm0 18v2c0 .55.45 1 1 1s1-.45 1-1v-2c0-.55-.45-1-1-1s-1 .45-1 1zM5.99 4.58a.996.996 0 0 0-1.41 0 .996.996 0 0 0 0 1.41l1.06 1.06c.39.39 1.03.39 1.41 0s.39-1.03 0-1.41L5.99 4.58zm12.37 12.37a.996.996 0 0 0-1.41 0 .996.996 0 0 0 0 1.41l1.06 1.06c.39.39 1.03.39 1.41 0a.996.996 0 0 0 0-1.41l-1.06-1.06zm1.06-10.96a.996.996 0 0 0 0-1.41.996.996 0 0 0-1.41 0l-1.06 1.06c-.39.39-.39 1.03 0 1.41s1.03.39 1.41 0l1.06-1.06zM7.05 18.36a.996.996 0 0 0 0-1.41.996.996 0 0 0-1.41 0l-1.06 1.06c-.39.39-.39 1.03 0 1.41s1.03.39 1.41 0l1.06-1.06z"/>';
+    } else {
+      icon.innerHTML = '<path d="M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.389 5.389 0 0 1-4.4 2.26 5.403 5.403 0 0 1-3.14-9.8c-.44-.06-.9-.1-1.36-.1z"/>';
+    }
+
+    const grid = $('themeSwatchGrid');
+    grid.innerHTML = '';
+    seeds.forEach((s) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `theme-swatch-item ${s.id === state.themeSeed ? 'active' : ''}`;
+      const tokens = window.KadrThemeM3.buildTokens(s.hex, state.themeMode);
+
+      const orb = document.createElement('span');
+      orb.className = 'swatch-orb';
+      orb.style.background = tokens['--md-sys-color-primary'];
+      const half = document.createElement('span');
+      half.className = 'swatch-orb-half';
+      half.style.background = tokens['--md-sys-color-tertiary-container'];
+      orb.appendChild(half);
+
+      const lbl = document.createElement('span');
+      lbl.textContent = s.name;
+
+      btn.appendChild(orb);
+      btn.appendChild(lbl);
+      btn.onclick = () => {
+        applyAndPersistTheme(s.id, state.themeMode, true);
+      };
+      grid.appendChild(btn);
+    });
+  }
+
   if (hasWebView) {
     window.chrome.webview.addEventListener('message', (ev) => {
       const msg = ev.data;
@@ -129,6 +201,15 @@
         state.ffmpeg = payload.ffmpeg;
         state.integration = payload.integration;
         state.presets = payload.presets || [];
+        if (payload.defaultOutputFolder) {
+          state.defaultOutputFolder = payload.defaultOutputFolder;
+          $('emptyDefaultDirLabel').textContent = state.defaultOutputFolder;
+        }
+        if (payload.windowsAccentHex) {
+          state.windowsAccentHex = payload.windowsAccentHex;
+        }
+        applyAndPersistTheme(payload.themeSeed || 'system', payload.themeMode || 'dark', false);
+
         if (payload.lastSettings) {
           state.settings = { ...defaultSettings(), ...payload.lastSettings };
         }
@@ -137,7 +218,16 @@
           const found = state.presets.find((p) => p.id === payload.quickPreset);
           if (found) {
             state.activePresetId = found.id;
-            state.settings = { ...defaultSettings(), ...found.settings, outputAction: 'SaveCopy' };
+            state.settings = {
+              ...defaultSettings(),
+              ...found.settings,
+              outputAction: 'SaveCopy',
+              outputFolderMode: state.settings.outputFolderMode,
+              customOutputFolder: state.settings.customOutputFolder,
+              copySuffix: state.settings.copySuffix,
+              recycleOriginalOnReplace: state.settings.recycleOriginalOnReplace,
+              autoCopyToClipboard: state.settings.autoCopyToClipboard
+            };
           }
         }
         if (state.queue.length > 0) {
@@ -167,12 +257,8 @@
 
       case 'queue:item-updated': {
         const idx = state.queue.findIndex((q) => q.id === payload.id);
-        if (idx >= 0) {
-          state.queue[idx] = payload;
-        }
-        if (payload.id === state.selectedItemId) {
-          renderGaugePanel();
-        }
+        if (idx >= 0) state.queue[idx] = payload;
+        if (payload.id === state.selectedItemId) renderGaugePanel();
         renderQueue();
         break;
       }
@@ -217,10 +303,12 @@
 
       case 'folder:picked':
         if (payload.path) {
+          state.settings.outputAction = 'SaveCopy';
           state.settings.outputFolderMode = 'CustomFolder';
           state.settings.customOutputFolder = payload.path;
           syncControlsFromSettings();
           requestEstimate();
+          showToast(`Папка сохранения изменена: ${payload.path}`, 'success');
         }
         break;
 
@@ -240,10 +328,6 @@
         renderSettingsModal();
         requestEstimate();
         showToast('Путь к FFmpeg обновлён', 'success');
-        break;
-
-      case 'window:state':
-        $('btnMax').textContent = payload.maximized ? '❐' : '□';
         break;
 
       case 'toast':
@@ -284,8 +368,8 @@
 
     const n = state.queue.length;
     $('titleSubtitle').textContent = n > 0
-      ? `В работе: ${n} ${n === 1 ? 'видео' : n < 5 ? 'видео' : 'видеофайлов'}`
-      : 'Локальная студия сжатия видео';
+      ? `В работе: ${n} ${n === 1 ? 'видео' : n < 5 ? 'видео' : 'файлов'}`
+      : 'Готов к работе';
   }
 
   function renderWorkspaceVisibility() {
@@ -302,8 +386,13 @@
     state.presets.forEach((p) => {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = `preset-pill ${state.activePresetId === p.id ? 'active' : ''}`;
+      btn.className = `preset-pill m3-ripple-host ${state.activePresetId === p.id ? 'active' : ''}`;
       btn.title = p.description || p.name;
+
+      const check = document.createElement('span');
+      check.className = 'preset-check';
+      check.textContent = '✓';
+      btn.appendChild(check);
 
       const label = document.createElement('span');
       label.textContent = p.name;
@@ -346,10 +435,19 @@
     requestEstimate();
   }
 
+  function updateSliderVisual() {
+    const range = $('modeRange');
+    const min = Number(range.min) || 0;
+    const max = Number(range.max) || 100;
+    const val = Number(range.value) || 0;
+    const pct = Math.max(0, Math.min(100, ((val - min) / Math.max(0.0001, max - min)) * 100));
+    $('modeSliderFill').style.width = `${pct}%`;
+    $('modeSliderThumb').style.left = `${pct}%`;
+  }
+
   function syncControlsFromSettings() {
     const s = state.settings;
 
-    // Mode segmented buttons
     document.querySelectorAll('[data-mode]').forEach((b) => {
       b.classList.toggle('active', b.dataset.mode === s.mode);
     });
@@ -457,8 +555,8 @@
         chips.appendChild(c);
       });
     }
+    updateSliderVisual();
 
-    // Video tab
     $('selAcceleration').value = s.acceleration;
     $('selVideoCodec').value = s.videoCodec;
     $('selSpeed').value = s.speed;
@@ -475,7 +573,6 @@
     $('chkHdrToSdr').checked = !!s.hdrToSdr;
     $('chkFastStart').checked = !!s.fastStart;
 
-    // Audio tab
     $('selAudioMode').value = s.audioMode;
     $('audioEncodeFields').classList.toggle('hidden', s.audioMode !== 'Encode');
     $('selAudioCodec').value = s.audioCodec;
@@ -484,7 +581,6 @@
     $('chkNormalizeAudio').checked = !!s.normalizeAudio;
     populateAudioTracks();
 
-    // Filters tab
     $('selRotation').value = s.rotation;
     $('selDenoise').value = s.denoise;
     $('chkFlipH').checked = !!s.flipHorizontal;
@@ -492,16 +588,21 @@
     $('chkStripMeta').checked = !!s.stripMetadata;
     $('chkStripSubs').checked = !!s.stripSubtitles;
 
-    // Output tab
+    // Output & Dedicated Folder
     $('cardSaveCopy').classList.toggle('active', s.outputAction === 'SaveCopy');
     $('cardReplaceOriginal').classList.toggle('active', s.outputAction === 'ReplaceOriginal');
     $('copyOptionsBox').classList.toggle('hidden', s.outputAction !== 'SaveCopy');
     $('inpCopySuffix').value = s.copySuffix || '_compressed';
-    $('selOutFolderMode').value = s.outputFolderMode;
-    $('customFolderRow').classList.toggle('hidden', s.outputAction !== 'SaveCopy' || s.outputFolderMode !== 'CustomFolder');
-    $('inpCustomFolder').value = s.customOutputFolder || '';
+    $('selOutFolderMode').value = s.outputFolderMode || 'DedicatedFolder';
     $('chkRecycleOriginal').checked = !!s.recycleOriginalOnReplace;
     $('chkAutoCopy').checked = !!s.autoCopyToClipboard;
+
+    const activePath = getActiveCopyFolderPath();
+    $('inpActiveFolderPreview').value = activePath;
+    $('destQuickBar').classList.toggle('hidden', s.outputAction !== 'SaveCopy');
+    $('destQuickPath').textContent = activePath;
+    $('destQuickPath').title = activePath;
+    $('btnQuickOpenFolder').disabled = s.outputFolderMode === 'SameFolder' && !getSelectedItem();
   }
 
   function populateAudioTracks() {
@@ -529,7 +630,6 @@
     sel.value = String(Math.min(state.settings.audioStreamIndex || 0, streams.length - 1));
   }
 
-  // Monitor & Trim
   function loadSelectedMonitor() {
     const item = getSelectedItem();
     const video = $('previewVideo');
@@ -547,13 +647,12 @@
 
     const p = item.probe;
     badges.innerHTML = '';
-    const chips = [
+    [
       `${p.width}×${p.height}`,
       `${Math.round(p.fps)} к/с`,
       p.videoCodec.toUpperCase(),
       formatBytes(p.fileSizeBytes)
-    ];
-    chips.forEach((c) => {
+    ].forEach((c) => {
       const span = document.createElement('span');
       span.className = 'badge-chip mono';
       span.textContent = c;
@@ -603,7 +702,6 @@
     $('timeReadout').textContent = `${formatTime(cur)} / ${formatTime(dur)}`;
   }
 
-  // Gauge / Progress / Result panel
   function renderGaugePanel() {
     const item = getSelectedItem();
     const forecast = $('forecastBlock');
@@ -678,7 +776,7 @@
     const maxBytes = Math.max(origBytes, estBytes, 1);
 
     $('barOrig').style.width = `${(origBytes / maxBytes) * 100}%`;
-    $('barEst').style.width = `${Math.max(2, (estBytes / maxBytes) * 100)}%`;
+    $('barEst').style.width = `${Math.max(3, (estBytes / maxBytes) * 100)}%`;
 
     $('lblOrigSize').textContent = formatBytes(origBytes);
     $('lblEstSize').textContent = `~${formatBytes(estBytes)}`;
@@ -690,7 +788,7 @@
       deltaEl.className = 'gauge-delta mono';
       barEst.className = 'mass-fill est';
     } else {
-      deltaEl.textContent = `+${est.deltaPercent}% (больше исходника)`;
+      deltaEl.textContent = `+${est.deltaPercent}%`;
       deltaEl.className = 'gauge-delta mono warn';
       barEst.className = 'mass-fill est warn';
     }
@@ -698,7 +796,6 @@
     $('gaugeCodecInfo').textContent = `${payload.encoder.displayLabel} · ${est.targetWidth}×${est.targetHeight}`;
     $('gaugeBitrateInfo').textContent = `${est.targetVideoBitrateKbps} + ${est.targetAudioBitrateKbps} кбит/с`;
 
-    // Advisory banner
     const adv = $('advisoryBanner');
     if (est.health === 'Warning' || est.health === 'Critical') {
       adv.classList.remove('hidden');
@@ -717,7 +814,6 @@
       state.suggestedRes = null;
     }
 
-    // Notices
     const notices = payload.notices || [];
     const nBox = $('noticesBox');
     if (notices.length > 0) {
@@ -741,6 +837,7 @@
         state.selectedItemId = q.id;
         renderQueue();
         loadSelectedMonitor();
+        syncControlsFromSettings();
         requestEstimate();
       };
 
@@ -795,11 +892,11 @@
     const btn = $('btnPrimaryEncode');
     if (state.isEncoding) {
       btn.textContent = 'Остановить сжатие';
-      btn.className = 'btn btn-danger btn-cta';
+      btn.className = 'btn btn-danger btn-fab m3-ripple-host';
     } else {
       const count = state.queue.length;
       btn.textContent = count > 1 ? `Сжать все (${count})` : 'Сжать видео';
-      btn.className = 'btn btn-primary btn-cta';
+      btn.className = 'btn btn-primary btn-fab m3-ripple-host';
       btn.disabled = count === 0;
     }
   }
@@ -808,9 +905,9 @@
     const st = state.integration;
     if (st) {
       $('statusModernMenu').textContent = `Главное меню Windows 11 (по ПКМ): ${st.modernWin11MenuInstalled ? '✓ Активно' : '✕ Не установлено'}`;
-      $('statusModernMenu').style.color = st.modernWin11MenuInstalled ? 'var(--accent-saved)' : 'var(--accent-gpu)';
+      $('statusModernMenu').style.color = st.modernWin11MenuInstalled ? 'var(--md-sys-color-saved)' : 'var(--md-sys-color-warn)';
       $('statusClassicMenu').textContent = `Классическое меню (Shift+ПКМ): ${st.classicMenuInstalled ? '✓ Активно' : '✕ Не установлено'}`;
-      $('statusClassicMenu').style.color = st.classicMenuInstalled ? 'var(--accent-saved)' : 'var(--accent-gpu)';
+      $('statusClassicMenu').style.color = st.classicMenuInstalled ? 'var(--md-sys-color-saved)' : 'var(--md-sys-color-warn)';
       $('statusInstallDir').textContent = `Папка установки: ${st.installDirectory}`;
     }
     if (state.ffmpeg) {
@@ -834,7 +931,8 @@
   }
 
   function bindUi() {
-    // Window controls
+    window.KadrThemeM3.attachRipples();
+
     $('titlebarDrag').addEventListener('mousedown', (e) => {
       if (e.button === 0) post('window:drag');
     });
@@ -842,12 +940,27 @@
     $('btnMax').onclick = () => post('window:maximize');
     $('btnClose').onclick = () => post('window:close');
 
-    // File pickers
+    // Theme Popover & Light/Dark Toggle
+    $('btnThemePicker').onclick = (e) => {
+      e.stopPropagation();
+      $('themePopover').classList.toggle('open');
+    };
+    $('btnThemeMode').onclick = () => {
+      const nextMode = state.themeMode === 'dark' ? 'light' : 'dark';
+      applyAndPersistTheme(state.themeSeed, nextMode, true);
+    };
+    document.addEventListener('click', (e) => {
+      const pop = $('themePopover');
+      if (pop.classList.contains('open') && !pop.contains(e.target) && e.target !== $('btnThemePicker')) {
+        pop.classList.remove('open');
+      }
+    });
+
     $('btnEmptyPick').onclick = () => post('files:pick');
     $('btnAddFiles').onclick = () => post('files:pick');
     $('btnClearQueue').onclick = () => post('files:clear');
 
-    // Drag & Drop via WebView2 AdditionalObjects
+    // Drag & Drop
     let dragDepth = 0;
     window.addEventListener('dragenter', (e) => {
       e.preventDefault();
@@ -875,7 +988,6 @@
       }
     });
 
-    // Video preview & trim handles
     const video = $('previewVideo');
     const img = $('previewThumb');
     video.addEventListener('error', () => {
@@ -916,7 +1028,7 @@
     function seekMonitor(sec) {
       const item = getSelectedItem();
       if (!item) return;
-      if (!state.useThumbFallback) {
+      if (!state.useThumbFallback && item.mediaUrl) {
         video.currentTime = sec;
       } else if (item.thumbBaseUrl) {
         img.src = `${item.thumbBaseUrl}&t=${sec.toFixed(2)}`;
@@ -990,7 +1102,6 @@
       requestEstimate();
     };
 
-    // Mode switch & slider
     document.querySelectorAll('[data-mode]').forEach((btn) => {
       btn.onclick = () => {
         state.activePresetId = null;
@@ -1010,6 +1121,7 @@
       else if (state.settings.mode === 'TargetPercent') state.settings.targetPercent = Math.max(5, Math.min(95, Math.round(n)));
       else state.settings.manualBitrateKbps = Math.max(64, Math.round(n));
       renderPresets();
+      updateSliderVisual();
       requestEstimate();
     };
 
@@ -1022,7 +1134,6 @@
       syncControlsFromSettings();
     };
 
-    // Tabs
     document.querySelectorAll('.tab-btn').forEach((btn) => {
       btn.onclick = () => {
         document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
@@ -1032,7 +1143,6 @@
       };
     });
 
-    // Settings bindings helper
     const bindSelect = (id, key, parse = (v) => v) => {
       $(id).onchange = (e) => {
         state.activePresetId = null;
@@ -1093,9 +1203,17 @@
       syncControlsFromSettings();
       requestEstimate();
     };
-    $('btnPickFolder').onclick = () => post('folder:pick');
 
-    // Suggested resolution button
+    const pickFolder = () => post('folder:pick', { currentPath: getActiveCopyFolderPath() });
+    const openActiveFolder = () => {
+      const p = getActiveCopyFolderPath();
+      if (p && p !== 'Папка исходного видео') post('system:open-folder', { path: p });
+    };
+    $('btnPickFolder').onclick = pickFolder;
+    $('btnQuickChangeFolder').onclick = pickFolder;
+    $('btnOpenActiveFolder').onclick = openActiveFolder;
+    $('btnQuickOpenFolder').onclick = openActiveFolder;
+
     $('btnApplySuggestedRes').onclick = () => {
       if (!state.suggestedRes) return;
       state.settings.resolution = state.suggestedRes;
@@ -1103,7 +1221,6 @@
       requestEstimate();
     };
 
-    // Result action dock
     $('btnCopyResult').onclick = () => {
       const item = getSelectedItem();
       if (item?.outputPath) post('system:copy-file', { path: item.outputPath });
@@ -1121,7 +1238,6 @@
       if (item?.outputPath) post('system:open-file', { path: item.outputPath });
     };
 
-    // Command drawer & primary CTA
     $('btnToggleCmd').onclick = (e) => {
       if (e.target.id === 'btnCopyCmd') return;
       $('cmdDrawer').classList.toggle('open');
@@ -1137,7 +1253,6 @@
       }
     };
 
-    // Modals
     const openSettings = () => {
       renderSettingsModal();
       $('settingsModal').classList.add('open');
@@ -1169,12 +1284,12 @@
       closePreset();
     };
 
-    // Keyboard shortcuts
     window.addEventListener('keydown', (e) => {
       if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
       if (e.key === 'Escape') {
         $('settingsModal').classList.remove('open');
         $('presetModal').classList.remove('open');
+        $('themePopover').classList.remove('open');
       } else if (e.ctrlKey && e.key === 'Enter' && state.queue.length > 0 && !state.isEncoding) {
         post('compress:start', { settings: state.settings, itemIds: state.queue.map((q) => q.id) });
       } else if (e.code === 'Space' && state.queue.length > 0) {
@@ -1186,12 +1301,21 @@
 
   bindUi();
 
-  // Standalone browser preview demo mode (only when opened outside WebView2)
+  // Standalone browser preview demo mode (supports ?theme=light&seed=sage&tab=output)
   if (!hasWebView) {
+    const qp = new URLSearchParams(window.location.search);
+    const demoTheme = qp.get('theme') || 'dark';
+    const demoSeed = qp.get('seed') || 'system';
+    const demoTab = qp.get('tab');
+
     handleHostEvent('app:state', {
       capabilities: { hasAnyGpu: true, hasAnyNvenc: true, gpuDisplayName: 'NVIDIA GeForce RTX 4070 Laptop GPU' },
       ffmpeg: { isValid: true, ffmpegPath: 'C:\\ffmpeg\\ffmpeg.exe' },
       integration: { modernWin11MenuInstalled: true, classicMenuInstalled: true, installDirectory: 'C:\\Users\\frost\\AppData\\Local\\Programs\\KadrPress' },
+      defaultOutputFolder: 'C:\\Users\\frost\\Videos\\КадрПресс',
+      windowsAccentHex: '#9A0089',
+      themeSeed: demoSeed,
+      themeMode: demoTheme,
       presets: [
         { id: 'discord_10mb', name: 'Discord (10 МБ)', isBuiltIn: true, settings: { mode: 'TargetSizeMb', targetSizeMb: 9.6, videoCodec: 'H264' } },
         { id: 'telegram_25mb', name: 'Telegram (25 МБ)', isBuiltIn: true, settings: { mode: 'TargetSizeMb', targetSizeMb: 24.5, videoCodec: 'H264' } },
@@ -1202,6 +1326,7 @@
         {
           id: 'demo1',
           fileName: 'gameplay_recording_4k60.mp4',
+          filePath: 'C:\\Users\\frost\\Desktop\\gameplay_recording_4k60.mp4',
           status: 'ready',
           probe: {
             width: 1920, height: 1080, fps: 60, videoCodec: 'h264', fileSizeBytes: 184 * 1024 * 1024,
@@ -1223,5 +1348,9 @@
         health: 'Good', healthMessage: 'Хорошая плотность потока.'
       }
     });
+    if (demoTab) {
+      const btn = document.querySelector(`.tab-btn[data-tab="${demoTab}"]`);
+      if (btn) btn.click();
+    }
   }
 })();

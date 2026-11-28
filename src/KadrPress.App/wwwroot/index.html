@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="ru" data-theme-mode="dark" data-theme-seed="system">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -10,60 +10,93 @@
 </head>
 <body>
   <div id="appShell" class="app-shell">
-    <!-- Custom Titlebar -->
+    <!-- Material You Top App Bar -->
     <header class="titlebar">
       <div id="titlebarDrag" class="titlebar-drag">
         <div class="brand-mark">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <rect x="2" y="2" width="20" height="20" rx="5" fill="#1D222B" stroke="#4F8BFF" stroke-width="1.5"/>
-            <path d="M5.5 8.5L9.5 12L5.5 15.5" stroke="#4F8BFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M18.5 8.5L14.5 12L18.5 15.5" stroke="#4F8BFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-            <rect x="11" y="7" width="2" height="10" rx="1" fill="#F1F4F9"/>
-            <circle cx="17.5" cy="6.5" r="1.5" fill="#D9A441"/>
-          </svg>
+          <div class="brand-badge">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M5 8.5L9.5 12L5 15.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M19 8.5L14.5 12L19 15.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+              <rect x="11" y="6.5" width="2" height="11" rx="1" fill="currentColor"/>
+            </svg>
+          </div>
           <span>КадрПресс</span>
         </div>
-        <span id="titleSubtitle" class="brand-sub">Локальная студия сжатия видео</span>
+        <span id="titleSubtitle" class="brand-sub">Готов к работе</span>
       </div>
 
       <div class="titlebar-actions">
         <div id="hwPill" class="hw-pill">
           <span class="hw-dot"></span>
-          <span id="hwPillText">Определение GPU…</span>
+          <span id="hwPillText">GPU…</span>
         </div>
-        <button id="btnOpenSettings" class="btn btn-sm btn-ghost" title="Интеграция с Проводником и настройки">
-          Проводник и пути
+
+        <button id="btnThemePicker" class="m3-icon-btn m3-ripple-host" title="Палитра Material You" aria-label="Палитра Material You">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12 2C6.49 2 2 6.49 2 12s4.49 10 10 10c1.38 0 2.5-1.12 2.5-2.5 0-.61-.23-1.2-.64-1.67-.08-.1-.13-.21-.13-.33 0-.28.22-.5.5-.5H16c3.31 0 6-2.69 6-6 0-4.96-4.49-9-10-9zm-5.5 9c-.83 0-1.5-.67-1.5-1.5S5.67 8 6.5 8 8 8.67 8 9.5 7.33 11 6.5 11zm3-4C8.67 7 8 6.33 8 5.5S8.67 4 9.5 4s1.5.67 1.5 1.5S10.33 7 9.5 7zm5 0c-.83 0-1.5-.67-1.5-1.5S13.67 4 14.5 4s1.5.67 1.5 1.5S15.33 7 14.5 7zm3 4c-.83 0-1.5-.67-1.5-1.5S16.67 8 17.5 8s1.5.67 1.5 1.5-.67 1.5-1.5 1.5z"/>
+          </svg>
         </button>
-        <button id="btnMin" class="win-btn" title="Свернуть" aria-label="Свернуть">─</button>
-        <button id="btnMax" class="win-btn" title="Развернуть" aria-label="Развернуть">□</button>
-        <button id="btnClose" class="win-btn close" title="Закрыть" aria-label="Закрыть">✕</button>
+
+        <button id="btnThemeMode" class="m3-icon-btn m3-ripple-host" title="Светлая / тёмная тема" aria-label="Переключить тему">
+          <svg id="iconThemeMode" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.389 5.389 0 0 1-4.4 2.26 5.403 5.403 0 0 1-3.14-9.8c-.44-.06-.9-.1-1.36-.1z"/>
+          </svg>
+        </button>
+
+        <button id="btnOpenSettings" class="m3-icon-btn m3-ripple-host" title="Проводник и пути" aria-label="Настройки Проводника">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M19.14 12.94c.04-.31.06-.63.06-.94 0-.31-.02-.63-.06-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.31-.07.63-.07.94s.02.63.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/>
+          </svg>
+        </button>
+
+        <button id="btnMin" class="win-btn" title="Свернуть" aria-label="Свернуть">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M5 12h14v2H5z"/></svg>
+        </button>
+        <button id="btnMax" class="win-btn" title="Развернуть" aria-label="Развернуть">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="4" y="4" width="16" height="16" rx="3"/></svg>
+        </button>
+        <button id="btnClose" class="win-btn close" title="Закрыть" aria-label="Закрыть">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M18.3 5.71a1 1 0 0 0-1.41 0L12 10.59 7.11 5.7A1 1 0 1 0 5.7 7.11L10.59 12 5.7 16.89a1 1 0 1 0 1.41 1.41L12 13.41l4.89 4.89a1 1 0 0 0 1.41-1.41L13.41 12l4.89-4.89a1 1 0 0 0 0-1.4z"/></svg>
+        </button>
+
+        <!-- Material You Palette Popover -->
+        <div id="themePopover" class="theme-popover">
+          <div style="display:flex; align-items:center; justify-content:space-between;">
+            <span style="font-weight:650; font-size:13.5px;">Палитра Material You</span>
+            <span id="themeActiveName" style="font-size:11.5px; color:var(--md-sys-color-primary); font-weight:600;">Обои Windows</span>
+          </div>
+          <div id="themeSwatchGrid" class="theme-swatch-grid"></div>
+          <div style="font-size:11px; color:var(--md-sys-color-on-surface-variant);">
+            Тональные поверхности и акценты автоматически подстраиваются под выбранный цвет.
+          </div>
+        </div>
       </div>
     </header>
 
     <!-- Empty Dropzone -->
     <main id="emptyStage" class="empty-stage">
       <div id="emptyDropzone" class="dropzone-card">
-        <svg width="54" height="54" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <rect x="2" y="3" width="20" height="18" rx="4" fill="#12151B" stroke="#4F8BFF" stroke-width="1.5"/>
-          <path d="M7 9L10.5 12L7 15" stroke="#4F8BFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-          <path d="M17 9L13.5 12L17 15" stroke="#4F8BFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-          <circle cx="18" cy="6.5" r="1.4" fill="#D9A441"/>
-        </svg>
-        <h2 style="margin:0; font-size:18px; font-weight:650; letter-spacing:-0.015em;">Перетащите видео сюда или выберите файлы</h2>
-        <p style="margin:0; color:var(--ink-secondary); max-width:440px;">
-          Инструмент также работает прямо по правому клику мыши в Проводнике Windows 11 на любом видеофайле.
+        <div class="empty-hero-icon">
+          <svg width="34" height="34" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M17 10.5V7c0-.55-.45-1-1-1H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-3.5l4 4v-11l-4 4z"/>
+          </svg>
+        </div>
+        <h2 style="margin:0; font-family:var(--font-display); font-size:20px; font-weight:650; letter-spacing:-0.02em;">Перетащите видео или выберите файлы</h2>
+        <p style="margin:0; color:var(--md-sys-color-on-surface-variant); max-width:440px;">
+          Копии по умолчанию автоматически сохраняются в папку <span id="emptyDefaultDirLabel" class="mono">Видео\КадрПресс</span> — её можно сменить в один клик.
         </p>
         <div style="display:flex; gap:10px; margin-top:4px;">
-          <button id="btnEmptyPick" class="btn btn-primary">Выбрать видео…</button>
-          <button id="btnEmptySettings" class="btn">Настроить меню Проводника</button>
+          <button id="btnEmptyPick" class="btn btn-primary m3-ripple-host">Выбрать видео…</button>
+          <button id="btnEmptySettings" class="btn btn-tonal m3-ripple-host">Меню Проводника</button>
         </div>
-        <span class="mono" style="font-size:11px; color:var(--ink-muted);">MP4 · MKV · MOV · AVI · WebM · WMV · FLV · M4V · TS</span>
+        <span class="mono" style="font-size:11px; color:var(--md-sys-color-on-surface-variant);">MP4 · MKV · MOV · AVI · WebM · WMV · FLV · M4V · TS</span>
       </div>
     </main>
 
-    <!-- Main 2-Column Studio -->
+    <!-- Main 2-Column Material You Studio -->
     <main id="workspace" class="workspace hidden">
-      <!-- Left: Monitor, Gauge, Queue -->
+      <!-- Left: Monitor, Trim, Шкала веса кадра, Queue -->
       <section class="monitor-column">
         <div class="monitor-card">
           <div class="monitor-viewport">
@@ -74,7 +107,7 @@
 
           <div class="trim-bar">
             <div class="trim-top-row">
-              <button id="btnPlayToggle" class="btn btn-sm" style="width:76px;">▶ Пауза</button>
+              <button id="btnPlayToggle" class="btn btn-sm btn-tonal m3-ripple-host" style="min-width:84px;">▶ Пуск</button>
               <div class="trim-track-wrap">
                 <div id="trimRail" class="trim-rail">
                   <div id="trimSelection" class="trim-selection"></div>
@@ -93,30 +126,29 @@
                 <span>Конец:</span>
                 <input id="inputTrimEnd" class="input mono" type="text" value="00:00.0" />
               </div>
-              <button id="btnResetTrim" class="btn btn-sm btn-ghost">Сбросить обрезку</button>
+              <button id="btnResetTrim" class="btn btn-sm btn-ghost m3-ripple-host">Сбросить</button>
             </div>
           </div>
         </div>
 
-        <!-- Signature Weight Gauge & Progress/Result Panel -->
+        <!-- Signature Material You Weight Gauge -->
         <div class="gauge-card">
           <div class="gauge-head">
             <span id="gaugeHeaderLabel" class="gauge-title">Шкала веса кадра</span>
             <span id="gaugeDeltaText" class="gauge-delta mono">—</span>
           </div>
 
-          <!-- Idle / Forecast state -->
           <div id="forecastBlock">
             <div class="mass-bars">
               <div class="mass-row">
-                <span style="color:var(--ink-secondary);">Исходник</span>
+                <span style="color:var(--md-sys-color-on-surface-variant);">Исходник</span>
                 <div class="mass-track"><div id="barOrig" class="mass-fill orig" style="width:100%;"></div></div>
                 <span id="lblOrigSize" class="mono" style="text-align:right;">—</span>
               </div>
               <div class="mass-row">
-                <span style="color:var(--ink-primary); font-weight:600;">После</span>
+                <span style="font-weight:650;">После</span>
                 <div class="mass-track"><div id="barEst" class="mass-fill est" style="width:25%;"></div></div>
-                <span id="lblEstSize" class="mono" style="text-align:right; font-weight:650;">—</span>
+                <span id="lblEstSize" class="mono" style="text-align:right; font-weight:700;">—</span>
               </div>
             </div>
             <div class="gauge-meta" style="margin-top:8px;">
@@ -125,7 +157,6 @@
             </div>
           </div>
 
-          <!-- Encoding Telemetry state -->
           <div id="encodingBlock" class="encode-panel hidden">
             <div class="progress-track">
               <div id="encodeProgressFill" class="progress-fill" style="width:0%;"></div>
@@ -137,46 +168,45 @@
             </div>
           </div>
 
-          <!-- Completed Action Dock -->
           <div id="resultBlock" class="hidden" style="display:flex; flex-direction:column; gap:8px;">
-            <div id="resultSummaryText" style="font-size:12.5px; color:var(--ink-primary);"></div>
+            <div id="resultSummaryText" style="font-size:12.5px;"></div>
             <div class="result-dock">
-              <button id="btnCopyResult" class="btn btn-sm btn-saved">Скопировать файл (Ctrl+C)</button>
-              <button id="btnReplaceFromCopy" class="btn btn-sm">Заменить оригинал сейчас</button>
-              <button id="btnRevealResult" class="btn btn-sm">Показать в папке</button>
-              <button id="btnOpenResult" class="btn btn-sm">Открыть видео</button>
+              <button id="btnCopyResult" class="btn btn-sm btn-saved m3-ripple-host">Скопировать файл (Ctrl+C)</button>
+              <button id="btnReplaceFromCopy" class="btn btn-sm btn-tonal m3-ripple-host">Заменить оригинал</button>
+              <button id="btnRevealResult" class="btn btn-sm m3-ripple-host">Показать в папке</button>
+              <button id="btnOpenResult" class="btn btn-sm m3-ripple-host">Открыть</button>
             </div>
           </div>
 
           <div id="advisoryBanner" class="advisory-banner hidden">
             <span id="advisoryText"></span>
-            <button id="btnApplySuggestedRes" class="btn btn-sm" style="flex-shrink:0;">Снизить</button>
+            <button id="btnApplySuggestedRes" class="btn btn-sm m3-ripple-host" style="flex-shrink:0;">Снизить</button>
           </div>
 
           <div id="noticesBox" class="notice-list hidden"></div>
         </div>
 
-        <!-- File Queue -->
+        <!-- Queue -->
         <div class="queue-card">
           <div class="queue-header">
-            <span id="queueTitle" style="font-size:12px; font-weight:650;">Очередь файлов (0)</span>
+            <span id="queueTitle" style="font-size:12.5px; font-weight:650;">Очередь файлов (0)</span>
             <div style="display:flex; gap:6px;">
-              <button id="btnAddFiles" class="btn btn-sm">+ Добавить</button>
-              <button id="btnClearQueue" class="btn btn-sm btn-ghost">Очистить</button>
+              <button id="btnAddFiles" class="btn btn-sm btn-tonal m3-ripple-host">+ Добавить</button>
+              <button id="btnClearQueue" class="btn btn-sm btn-ghost m3-ripple-host">Очистить</button>
             </div>
           </div>
           <div id="queueList" class="queue-list"></div>
         </div>
       </section>
 
-      <!-- Right: Presets + Modes + 4 Settings Tabs -->
+      <!-- Right: Material You Controls Deck -->
       <aside class="deck-column">
         <div class="deck-scroll">
           <!-- Presets -->
           <div>
             <div class="section-label">
               <span>Быстрые пресеты</span>
-              <button id="btnSavePresetOpen" class="btn btn-sm btn-ghost" style="height:22px; font-size:11px;">+ Сохранить свой</button>
+              <button id="btnSavePresetOpen" class="btn btn-sm btn-ghost m3-ripple-host" style="height:24px; font-size:11.5px;">+ Сохранить свой</button>
             </div>
             <div id="presetGrid" class="preset-grid"></div>
           </div>
@@ -185,31 +215,35 @@
           <div>
             <div class="section-label"><span>Режим сжатия</span></div>
             <div class="segmented" style="margin-bottom:8px;">
-              <button class="seg-btn" data-mode="TargetSizeMb">Размер (МБ)</button>
+              <button class="seg-btn" data-mode="TargetSizeMb">Размер</button>
               <button class="seg-btn" data-mode="QualityCrf">Качество</button>
-              <button class="seg-btn" data-mode="TargetPercent">% от веса</button>
+              <button class="seg-btn" data-mode="TargetPercent">% веса</button>
               <button class="seg-btn" data-mode="ManualBitrateKbps">Битрейт</button>
             </div>
 
             <div class="mode-box">
               <div class="slider-row">
-                <span id="modeControlLabel" style="font-size:12px; color:var(--ink-secondary); min-width:110px;">Целевой размер</span>
-                <input id="modeRange" class="studio-range" type="range" min="1" max="500" step="0.5" value="24.5" />
-                <input id="modeNumber" class="input mono" type="number" style="width:82px; text-align:right;" value="24.5" />
-                <span id="modeUnit" class="mono" style="font-size:12px; color:var(--ink-muted);">МБ</span>
+                <span id="modeControlLabel" style="font-size:12px; color:var(--md-sys-color-on-surface-variant); min-width:102px;">Целевой размер</span>
+                <div class="m3-slider-wrap">
+                  <div class="m3-slider-track">
+                    <div id="modeSliderFill" class="m3-slider-fill" style="width:40%;"></div>
+                  </div>
+                  <div id="modeSliderThumb" class="m3-slider-thumb" style="left:40%;"></div>
+                  <input id="modeRange" class="studio-range" type="range" min="1" max="500" step="0.5" value="24.5" />
+                </div>
+                <input id="modeNumber" class="input mono" type="number" style="width:78px; text-align:right;" value="24.5" />
+                <span id="modeUnit" class="mono" style="font-size:12px; color:var(--md-sys-color-on-surface-variant);">МБ</span>
               </div>
               <div id="modeQuickChips" class="quick-chips"></div>
             </div>
           </div>
 
-          <!-- Settings Tabs -->
-          <div>
-            <div class="tabs-bar">
-              <button class="tab-btn active" data-tab="video">Видео</button>
-              <button class="tab-btn" data-tab="audio">Аудио</button>
-              <button class="tab-btn" data-tab="filters">Фильтры</button>
-              <button class="tab-btn" data-tab="output">Вывод</button>
-            </div>
+          <!-- M3 Pill Tabs -->
+          <div class="tabs-bar">
+            <button class="tab-btn active" data-tab="video">Видео</button>
+            <button class="tab-btn" data-tab="audio">Аудио</button>
+            <button class="tab-btn" data-tab="filters">Фильтры</button>
+            <button class="tab-btn" data-tab="output">Вывод</button>
           </div>
 
           <!-- TAB: Видео -->
@@ -300,21 +334,21 @@
             <div class="switch-row">
               <div class="switch-text">
                 <span class="switch-title">Не увеличивать разрешение</span>
-                <span class="switch-sub">Если исходник меньше выбранного профиля — оставить как есть</span>
+                <span class="switch-sub">Оставляет исходный размер, если он меньше выбранного</span>
               </div>
               <label class="toggle"><input id="chkPreventUpscale" type="checkbox" checked /><span class="toggle-slider"></span></label>
             </div>
             <div class="switch-row">
               <div class="switch-text">
                 <span class="switch-title">Преобразовать HDR → SDR</span>
-                <span class="switch-sub">Корректные цвета (tonemap) при отправке с iPhone/HDR в мессенджеры</span>
+                <span class="switch-sub">Точная цветопередача при отправке с iPhone/HDR</span>
               </div>
               <label class="toggle"><input id="chkHdrToSdr" type="checkbox" /><span class="toggle-slider"></span></label>
             </div>
             <div class="switch-row">
               <div class="switch-text">
-                <span class="switch-title">Быстрый старт в интернете (+faststart)</span>
-                <span class="switch-sub">Помещает индекс MP4 в начало файла для мгновенного превью в Telegram/вебе</span>
+                <span class="switch-title">Быстрый старт (+faststart)</span>
+                <span class="switch-sub">Мгновенное превью MP4 в Telegram и браузере</span>
               </div>
               <label class="toggle"><input id="chkFastStart" type="checkbox" checked /><span class="toggle-slider"></span></label>
             </div>
@@ -391,10 +425,10 @@
                 </select>
               </div>
               <div class="field">
-                <label for="selDenoise">Шумоподавление (помогает сжатию)</label>
+                <label for="selDenoise">Шумоподавление</label>
                 <select id="selDenoise" class="select">
                   <option value="Off">Выключено</option>
-                  <option value="Light">Лёгкое (рекомендуется для шума)</option>
+                  <option value="Light">Лёгкое (помогает сжатию)</option>
                   <option value="Medium">Среднее (сильный шум)</option>
                 </select>
               </div>
@@ -402,29 +436,29 @@
 
             <div class="switch-row">
               <div class="switch-text">
-                <span class="switch-title">Отразить по горизонтали (зеркало)</span>
-                <span class="switch-sub">Полезно для записей с фронтальной камеры</span>
+                <span class="switch-title">Отразить по горизонтали</span>
+                <span class="switch-sub">Зеркальное отражение кадра</span>
               </div>
               <label class="toggle"><input id="chkFlipH" type="checkbox" /><span class="toggle-slider"></span></label>
             </div>
             <div class="switch-row">
               <div class="switch-text">
                 <span class="switch-title">Отразить по вертикали</span>
-                <span class="switch-sub">Переворачивает изображение вверх ногами</span>
+                <span class="switch-sub">Переворачивает видео вверх ногами</span>
               </div>
               <label class="toggle"><input id="chkFlipV" type="checkbox" /><span class="toggle-slider"></span></label>
             </div>
             <div class="switch-row">
               <div class="switch-text">
-                <span class="switch-title">Удалить метаданные (GPS, камера, даты)</span>
-                <span class="switch-sub">Приватность перед публикацией в сеть</span>
+                <span class="switch-title">Удалить метаданные (GPS, устройство)</span>
+                <span class="switch-sub">Приватность перед публикацией</span>
               </div>
               <label class="toggle"><input id="chkStripMeta" type="checkbox" /><span class="toggle-slider"></span></label>
             </div>
             <div class="switch-row">
               <div class="switch-text">
                 <span class="switch-title">Удалить встроенные субтитры</span>
-                <span class="switch-sub">Уменьшает размер и исключает сбои контейнера</span>
+                <span class="switch-sub">Убирает лишние текстовые дорожки</span>
               </div>
               <label class="toggle"><input id="chkStripSubs" type="checkbox" /><span class="toggle-slider"></span></label>
             </div>
@@ -433,42 +467,46 @@
           <!-- TAB: Вывод -->
           <div id="tab-output" class="tab-pane">
             <div class="action-cards">
-              <button type="button" id="cardSaveCopy" class="action-card active">
+              <button type="button" id="cardSaveCopy" class="action-card active m3-ripple-host">
                 <span class="action-card-title">Сохранить новой копией</span>
-                <span class="action-card-desc">Оригинал остаётся на месте, рядом появится сжатый файл</span>
+                <span class="action-card-desc">Оригинал не трогается, сжатый файл идёт в отдельную папку</span>
               </button>
-              <button type="button" id="cardReplaceOriginal" class="action-card replace">
+              <button type="button" id="cardReplaceOriginal" class="action-card replace m3-ripple-host">
                 <span class="action-card-title">Заменить оригинал</span>
-                <span class="action-card-desc">Проверка через ffprobe, затем замена (оригинал в Корзину)</span>
+                <span class="action-card-desc">Проверка ffprobe, затем замена (исходник в Корзину)</span>
               </button>
             </div>
 
-            <div id="copyOptionsBox" class="field-grid">
-              <div class="field">
-                <label for="inpCopySuffix">Суффикс нового файла</label>
-                <input id="inpCopySuffix" class="input mono" type="text" value="_compressed" />
+            <div id="copyOptionsBox" class="folder-card">
+              <div class="field-grid">
+                <div class="field">
+                  <label for="selOutFolderMode">Папка для сжатых копий</label>
+                  <select id="selOutFolderMode" class="select">
+                    <option value="DedicatedFolder">Папка КадрПресс (авто)</option>
+                    <option value="CustomFolder">Своя выбранная папка</option>
+                    <option value="SameFolder">Рядом с исходником</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="inpCopySuffix">Суффикс имени</label>
+                  <input id="inpCopySuffix" class="input mono" type="text" value="_compressed" />
+                </div>
               </div>
-              <div class="field">
-                <label for="selOutFolderMode">Куда сохранять</label>
-                <select id="selOutFolderMode" class="select">
-                  <option value="SameFolder">В ту же папку</option>
-                  <option value="CustomFolder">В выбранную папку</option>
-                </select>
-              </div>
-            </div>
 
-            <div id="customFolderRow" class="field hidden">
-              <label>Папка назначения</label>
-              <div style="display:flex; gap:6px;">
-                <input id="inpCustomFolder" class="input" type="text" style="flex:1;" readonly placeholder="Выберите папку…" />
-                <button id="btnPickFolder" class="btn btn-sm">Обзор…</button>
+              <div class="field">
+                <label>Активный путь сохранения</label>
+                <div style="display:flex; gap:6px; align-items:center;">
+                  <input id="inpActiveFolderPreview" class="input mono" type="text" style="flex:1;" readonly />
+                  <button id="btnPickFolder" type="button" class="btn btn-sm btn-tonal m3-ripple-host">Сменить…</button>
+                  <button id="btnOpenActiveFolder" type="button" class="btn btn-sm m3-ripple-host">Открыть</button>
+                </div>
               </div>
             </div>
 
             <div class="switch-row">
               <div class="switch-text">
                 <span class="switch-title">Отправлять оригинал в Корзину при замене</span>
-                <span class="switch-sub">Можно восстановить из Корзины Windows, если передумаете</span>
+                <span class="switch-sub">Позволяет восстановить исходник из Корзины Windows</span>
               </div>
               <label class="toggle"><input id="chkRecycleOriginal" type="checkbox" checked /><span class="toggle-slider"></span></label>
             </div>
@@ -476,61 +514,74 @@
             <div class="switch-row">
               <div class="switch-text">
                 <span class="switch-title">Авто-копирование в буфер (Ctrl+C)</span>
-                <span class="switch-sub">Сразу после сжатия файл готов к вставке через Ctrl+V в Telegram/Discord</span>
+                <span class="switch-sub">Сразу можно вставлять в Telegram/Discord через Ctrl+V</span>
               </div>
               <label class="toggle"><input id="chkAutoCopy" type="checkbox" /><span class="toggle-slider"></span></label>
             </div>
           </div>
         </div>
 
-        <!-- Bottom Action Deck -->
+        <!-- Bottom Action Deck with Persistent Destination Bar + Extended FAB -->
         <div class="deck-footer">
+          <div id="destQuickBar" class="dest-bar">
+            <div class="dest-bar-info">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="color:var(--md-sys-color-primary); flex-shrink:0;" aria-hidden="true">
+                <path d="M10 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/>
+              </svg>
+              <span id="destQuickPath" class="dest-bar-path mono" title="">Видео\КадрПресс</span>
+            </div>
+            <div style="display:flex; gap:4px; flex-shrink:0;">
+              <button id="btnQuickChangeFolder" type="button" class="btn btn-sm btn-tonal m3-ripple-host" style="height:26px; padding:0 10px;">Сменить</button>
+              <button id="btnQuickOpenFolder" type="button" class="btn btn-sm btn-ghost m3-ripple-host" style="height:26px; padding:0 8px;">Открыть</button>
+            </div>
+          </div>
+
           <div class="cmd-toggle" id="btnToggleCmd">
             <span>Показать команду FFmpeg</span>
-            <button id="btnCopyCmd" class="btn btn-sm btn-ghost" type="button" style="height:22px; font-size:11px;">Копировать</button>
+            <button id="btnCopyCmd" class="btn btn-sm btn-ghost" type="button" style="height:24px; font-size:11px;">Копировать</button>
           </div>
           <pre id="cmdDrawer" class="cmd-drawer mono"></pre>
 
-          <button id="btnPrimaryEncode" class="btn btn-primary btn-cta">Сжать видео</button>
+          <button id="btnPrimaryEncode" class="btn btn-primary btn-fab m3-ripple-host">Сжать видео</button>
         </div>
       </aside>
     </main>
 
     <!-- Drag Overlay -->
     <div id="dragOverlay" class="drag-overlay">
-      <h3 style="margin:0; font-size:18px;">Отпустите видео, чтобы добавить в очередь</h3>
-      <span style="color:var(--ink-secondary);">Можно перетащить сразу несколько файлов</span>
+      <h3 style="margin:0; font-family:var(--font-display); font-size:20px;">Отпустите видео, чтобы добавить в очередь</h3>
+      <span>Можно перетащить сразу несколько файлов</span>
     </div>
 
     <!-- Settings / Integration Modal -->
     <div id="settingsModal" class="modal-backdrop">
       <div class="modal-card">
         <div class="modal-header">
-          <span class="modal-title">Интеграция с Проводником Windows 11 и пути</span>
-          <button id="btnCloseSettings" class="win-btn">✕</button>
+          <span class="modal-title">Проводник Windows 11 и пути</span>
+          <button id="btnCloseSettings" class="m3-icon-btn">✕</button>
         </div>
         <div class="modal-body">
-          <div style="padding:12px; border-radius:8px; background:var(--bg-well); border:1px solid var(--border-hairline); display:flex; flex-direction:column; gap:6px;">
+          <div class="folder-card">
             <div style="font-weight:650;">Статус контекстного меню ПКМ</div>
-            <div id="statusModernMenu" class="mono" style="font-size:12px; color:var(--ink-secondary);">Главное меню Windows 11: проверка…</div>
-            <div id="statusClassicMenu" class="mono" style="font-size:12px; color:var(--ink-secondary);">Классическое меню (Shift+ПКМ): проверка…</div>
-            <div id="statusInstallDir" class="mono" style="font-size:11px; color:var(--ink-muted);"></div>
+            <div id="statusModernMenu" class="mono" style="font-size:12px;">Главное меню Windows 11: проверка…</div>
+            <div id="statusClassicMenu" class="mono" style="font-size:12px;">Классическое меню (Shift+ПКМ): проверка…</div>
+            <div id="statusInstallDir" class="mono" style="font-size:11px; color:var(--md-sys-color-on-surface-variant);"></div>
           </div>
 
           <div style="display:flex; gap:8px;">
-            <button id="btnReinstallMenu" class="btn btn-primary" style="flex:1;">Переустановить меню Проводника</button>
-            <button id="btnUninstallMenu" class="btn btn-danger">Удалить из меню</button>
+            <button id="btnReinstallMenu" class="btn btn-primary m3-ripple-host" style="flex:1;">Переустановить меню Проводника</button>
+            <button id="btnUninstallMenu" class="btn btn-danger m3-ripple-host">Удалить из меню</button>
           </div>
 
-          <div style="padding:12px; border-radius:8px; background:var(--bg-well); border:1px solid var(--border-hairline); display:flex; flex-direction:column; gap:8px;">
+          <div class="folder-card">
             <div style="font-weight:650;">FFmpeg и видеокарта</div>
-            <div id="statusFfmpegPath" class="mono" style="font-size:11.5px; color:var(--ink-secondary); word-break:break-all;"></div>
-            <div id="statusGpuName" class="mono" style="font-size:11.5px; color:var(--accent-gpu);"></div>
-            <button id="btnPickFfmpeg" class="btn btn-sm" style="align-self:flex-start;">Указать другой ffmpeg.exe…</button>
+            <div id="statusFfmpegPath" class="mono" style="font-size:11.5px; word-break:break-all;"></div>
+            <div id="statusGpuName" class="mono" style="font-size:11.5px; color:var(--md-sys-color-tertiary);"></div>
+            <button id="btnPickFfmpeg" class="btn btn-sm btn-tonal m3-ripple-host" style="align-self:flex-start;">Указать другой ffmpeg.exe…</button>
           </div>
         </div>
         <div class="modal-footer">
-          <button id="btnDoneSettings" class="btn">Готово</button>
+          <button id="btnDoneSettings" class="btn btn-tonal m3-ripple-host">Готово</button>
         </div>
       </div>
     </div>
@@ -540,7 +591,7 @@
       <div class="modal-card" style="max-width:420px;">
         <div class="modal-header">
           <span class="modal-title">Сохранить свой пресет</span>
-          <button id="btnClosePresetModal" class="win-btn">✕</button>
+          <button id="btnClosePresetModal" class="m3-icon-btn">✕</button>
         </div>
         <div class="modal-body">
           <div class="field">
@@ -553,8 +604,8 @@
           </div>
         </div>
         <div class="modal-footer">
-          <button id="btnCancelPresetModal" class="btn">Отмена</button>
-          <button id="btnConfirmSavePreset" class="btn btn-primary">Сохранить пресет</button>
+          <button id="btnCancelPresetModal" class="btn btn-ghost m3-ripple-host">Отмена</button>
+          <button id="btnConfirmSavePreset" class="btn btn-primary m3-ripple-host">Сохранить</button>
         </div>
       </div>
     </div>
@@ -562,6 +613,7 @@
     <div id="toastStack" class="toast-stack"></div>
   </div>
 
+  <script src="js/theme-m3.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

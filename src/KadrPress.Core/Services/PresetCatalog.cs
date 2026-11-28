@@ -274,21 +274,35 @@ public sealed class PresetCatalog
     public AppUserConfig LoadUserConfig()
     {
         if (!File.Exists(ConfigFilePath))
-            return new AppUserConfig();
+            return new AppUserConfig { SchemaVersion = 2 };
 
         try
         {
             var json = File.ReadAllText(ConfigFilePath);
-            return JsonSerializer.Deserialize<AppUserConfig>(json, JsonOptions) ?? new AppUserConfig();
+            var loaded = JsonSerializer.Deserialize<AppUserConfig>(json, JsonOptions) ?? new AppUserConfig { SchemaVersion = 2 };
+            if (loaded.SchemaVersion < 2)
+            {
+                if (loaded.LastUsedSettings.OutputFolderMode == OutputFolderMode.SameFolder
+                    && string.IsNullOrWhiteSpace(loaded.LastUsedSettings.CustomOutputFolder))
+                {
+                    loaded.LastUsedSettings.OutputFolderMode = OutputFolderMode.DedicatedFolder;
+                }
+                loaded.SchemaVersion = 2;
+                if (string.IsNullOrWhiteSpace(loaded.ThemeSeed)) loaded.ThemeSeed = "system";
+                if (string.IsNullOrWhiteSpace(loaded.ThemeMode)) loaded.ThemeMode = "dark";
+                SaveUserConfig(loaded);
+            }
+            return loaded;
         }
         catch
         {
-            return new AppUserConfig();
+            return new AppUserConfig { SchemaVersion = 2 };
         }
     }
 
     public void SaveUserConfig(AppUserConfig config)
     {
+        config.SchemaVersion = 2;
         Directory.CreateDirectory(_configDir);
         File.WriteAllText(ConfigFilePath, JsonSerializer.Serialize(config, JsonOptions));
     }

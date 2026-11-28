@@ -38,6 +38,7 @@ public sealed class MainForm : Form
     public MainForm(LaunchPayload initialLaunch)
     {
         _initialLaunch = initialLaunch;
+        try { Directory.CreateDirectory(FfmpegCommandBuilder.GetDefaultDedicatedFolder()); } catch { }
         _finalizer = new SafeFileFinalizer(_ffprobe);
         _runner = new CompressionRunner(_ffprobe, _finalizer);
         _userConfig = _presetCatalog.LoadUserConfig();
@@ -65,11 +66,14 @@ public sealed class MainForm : Form
         _webView = new WebView2
         {
             Dock = DockStyle.Fill,
-            DefaultBackgroundColor = Color.FromArgb(22, 25, 32)
+            DefaultBackgroundColor = _userConfig.ThemeMode == "light"
+                ? Color.FromArgb(247, 249, 252)
+                : Color.FromArgb(19, 19, 24)
         };
+        BackColor = _webView.DefaultBackgroundColor;
         Controls.Add(_webView);
 
-        ApplyDwmChrome();
+        ApplyDwmChrome(_userConfig.ThemeMode != "light");
         Load += MainForm_Load;
         FormClosing += MainForm_FormClosing;
     }
@@ -122,6 +126,9 @@ public sealed class MainForm : Form
 
     private async Task InitializeAppAsync()
     {
+        var defaultDedicatedFolder = FfmpegCommandBuilder.GetDefaultDedicatedFolder();
+        try { Directory.CreateDirectory(defaultDedicatedFolder); } catch { }
+
         if (_locations.IsValid)
             _caps = await HardwareCapabilities.DetectAsync(_locations.FfmpegPath!);
 
@@ -142,6 +149,10 @@ public sealed class MainForm : Form
             integration = integrationStatus,
             presets = _presetCatalog.GetAllPresets(),
             lastSettings = _userConfig.LastUsedSettings,
+            defaultOutputFolder = defaultDedicatedFolder,
+            windowsAccentHex = WindowsIntegrationService.GetWindowsAccentColorHex(),
+            themeSeed = _userConfig.ThemeSeed,
+            themeMode = _userConfig.ThemeMode,
             queue = _queue.Select(ToQueueDto).ToList(),
             quickPreset = _initialLaunch.QuickPreset
         });
@@ -152,11 +163,23 @@ public sealed class MainForm : Form
                          ?? _presetCatalog.GetAllPresets().FirstOrDefault(p => p.Id == _initialLaunch.QuickPreset);
             if (preset != null)
             {
-                var quickSettings = preset.Settings.Clone();
-                quickSettings.OutputAction = OutputAction.SaveCopy;
+                var quickSettings = BuildQuickPresetSettings(preset.Settings);
                 await StartCompressionQueueAsync(_queue.Select(q => q.Id).ToList(), quickSettings);
             }
         }
+    }
+
+    private CompressionSettings BuildQuickPresetSettings(CompressionSettings presetSettings)
+    {
+        var qs = presetSettings.Clone();
+        var saved = _userConfig.LastUsedSettings;
+        qs.OutputAction = OutputAction.SaveCopy;
+        qs.OutputFolderMode = saved.OutputFolderMode;
+        qs.CustomOutputFolder = saved.CustomOutputFolder;
+        qs.CopySuffix = saved.CopySuffix;
+        qs.RecycleOriginalOnReplace = saved.RecycleOriginalOnReplace;
+        qs.AutoCopyToClipboard = saved.AutoCopyToClipboard;
+        return qs;
     }
 
     public void ReceiveIncomingLaunch(List<string> files, string? quickPreset)
@@ -182,8 +205,7 @@ public sealed class MainForm : Form
                     var targetIds = _queue.Where(q => q.Status == "ready").Select(q => q.Id).ToList();
                     if (targetIds.Count > 0)
                     {
-                        var qs = preset.Settings.Clone();
-                        qs.OutputAction = OutputAction.SaveCopy;
+                        var qs = BuildQuickPresetSettings(preset.Settings);
                         await StartCompressionQueueAsync(targetIds, qs);
                     }
                 }
@@ -272,10 +294,41 @@ public sealed class MainForm : Form
 
                 case "folder:pick":
                 {
+                    var currentPath = root.TryGetProperty("currentPath", out var cp) ? cp.GetString() : null;
                     using var dlg = new FolderBrowserDialog { Description = "Выберите папку для сохранения сжатых видео" };
+                    if (!string.IsNullOrWhiteSpace(currentPath) && Directory.Exists(currentPath))
+                        dlg.InitialDirectory = currentPath;
+                    else
+                    {
+                        var defDir = FfmpegCommandBuilder.GetDefaultDedicatedFolder();
+                        if (Directory.Exists(defDir)) dlg.InitialDirectory = defDir;
+                    }
                     if (dlg.ShowDialog(this) == DialogResult.OK)
                     {
                         await SendEventAsync("folder:picked", new { path = dlg.SelectedPath });
+                    }
+                    break;
+                }
+
+                case "theme:update":
+                {
+                    if (root.TryGetProperty("themeSeed", out var tsProp) && tsProp.GetString() is { Length: > 0 } ts)
+                        _userConfig.ThemeSeed = ts;
+                    if (root.TryGetProperty("themeMode", out var tmProp) && tmProp.GetString() is { Length: > 0 } tm)
+                        _userConfig.ThemeMode = tm;
+                    _presetCatalog.SaveUserConfig(_userConfig);
+
+                    bool isDark = _userConfig.ThemeMode != "light";
+                    ApplyDwmChrome(isDark);
+                    if (root.TryGetProperty("surfaceHex", out var shProp) && shProp.GetString() is { Length: 7 } hex)
+                    {
+                        try
+                        {
+                            var col = ColorTranslator.FromHtml(hex);
+                            BackColor = col;
+                            _webView.DefaultBackgroundColor = col;
+                        }
+                        catch { }
                     }
                     break;
                 }
@@ -387,6 +440,10 @@ public sealed class MainForm : Form
 
                 case "system:open-file":
                     WindowsIntegrationService.OpenWithDefaultApp(root.GetProperty("path").GetString() ?? "");
+                    break;
+
+                case "system:open-folder":
+                    WindowsIntegrationService.OpenFolderInExplorer(root.GetProperty("path").GetString() ?? "");
                     break;
 
                 case "system:reinstall-menu":
@@ -635,9 +692,9 @@ public sealed class MainForm : Form
         _mediaServer.Dispose();
     }
 
-    private void ApplyDwmChrome()
+    private void ApplyDwmChrome(bool isDark = true)
     {
-        int dark = 1;
+        int dark = isDark ? 1 : 0;
         _ = DwmSetWindowAttribute(Handle, DWMWA_USE_IMMERSIVE_DARK_MODE, ref dark, sizeof(int));
         int corner = DWMWCP_ROUND;
         _ = DwmSetWindowAttribute(Handle, DWMWA_WINDOW_CORNER_PREFERENCE, ref corner, sizeof(int));
