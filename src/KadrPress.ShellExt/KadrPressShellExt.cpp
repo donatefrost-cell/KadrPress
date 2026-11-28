@@ -117,20 +117,76 @@ static HRESULT LaunchKadrPress(IShellItemArray* psiItemArray, const std::wstring
     std::vector<wchar_t> cmdBuf(cmdLine.begin(), cmdLine.end());
     cmdBuf.push_back(L'\0');
 
-    STARTUPINFOW si{};
-    si.cb = sizeof(si);
+    STARTUPINFOEXW sie{};
+    sie.StartupInfo.cb = sizeof(sie);
+    LPPROC_THREAD_ATTRIBUTE_LIST attrList = nullptr;
+    SIZE_T attrSize = 0;
+    DWORD breakawayPolicy = PROCESS_CREATION_DESKTOP_APP_BREAKAWAY_OVERRIDE
+                          | PROCESS_CREATION_DESKTOP_APP_BREAKAWAY_ENABLE_PROCESS_TREE;
+    bool hasAttrList = false;
+
+    InitializeProcThreadAttributeList(nullptr, 1, 0, &attrSize);
+    if (attrSize > 0)
+    {
+        attrList = static_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(HeapAlloc(GetProcessHeap(), 0, attrSize));
+        if (attrList && InitializeProcThreadAttributeList(attrList, 1, 0, &attrSize))
+        {
+            if (UpdateProcThreadAttribute(
+                    attrList,
+                    0,
+                    PROC_THREAD_ATTRIBUTE_DESKTOP_APP_POLICY,
+                    &breakawayPolicy,
+                    sizeof(breakawayPolicy),
+                    nullptr,
+                    nullptr))
+            {
+                sie.lpAttributeList = attrList;
+                hasAttrList = true;
+            }
+            else
+            {
+                DeleteProcThreadAttributeList(attrList);
+            }
+        }
+    }
+
     PROCESS_INFORMATION pi{};
-    BOOL started = CreateProcessW(
-        exePath.c_str(),
-        cmdBuf.data(),
-        nullptr,
-        nullptr,
-        FALSE,
-        0,
-        nullptr,
-        nullptr,
-        &si,
-        &pi);
+    BOOL started = FALSE;
+    if (hasAttrList)
+    {
+        started = CreateProcessW(
+            exePath.c_str(),
+            cmdBuf.data(),
+            nullptr,
+            nullptr,
+            FALSE,
+            EXTENDED_STARTUPINFO_PRESENT,
+            nullptr,
+            nullptr,
+            &sie.StartupInfo,
+            &pi);
+        DeleteProcThreadAttributeList(attrList);
+    }
+
+    if (attrList)
+        HeapFree(GetProcessHeap(), 0, attrList);
+
+    if (!started)
+    {
+        STARTUPINFOW si{};
+        si.cb = sizeof(si);
+        started = CreateProcessW(
+            exePath.c_str(),
+            cmdBuf.data(),
+            nullptr,
+            nullptr,
+            FALSE,
+            0,
+            nullptr,
+            nullptr,
+            &si,
+            &pi);
+    }
 
     if (!started)
     {

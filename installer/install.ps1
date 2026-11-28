@@ -5,6 +5,8 @@
 )
 
 $ErrorActionPreference = "Stop"
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+$OutputEncoding = [System.Text.Encoding]::UTF8
 
 $RepoRoot = Split-Path -Parent $PSScriptRoot
 $IsRunningFromInstallDir = -not (Test-Path (Join-Path $RepoRoot "KadrPress.sln"))
@@ -56,26 +58,38 @@ $MenuItems = @(
 )
 
 foreach ($ext in $VideoExts) {
-    $rootKey = "HKCU:\Software\Classes\SystemFileAssociations\$ext\shell\KadrPress"
-    New-Item -Path $rootKey -Force | Out-Null
-    Set-ItemProperty -Path $rootKey -Name "MUIVerb" -Value "Сжать видео"
-    Set-ItemProperty -Path $rootKey -Name "Icon" -Value "$IcoPath,0"
-    Set-ItemProperty -Path $rootKey -Name "SubCommands" -Value ""
+    $rootSubPath = "Software\Classes\SystemFileAssociations\$ext\shell\KadrPress"
+    $rootKey = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey($rootSubPath, $true)
+    try {
+        $rootKey.SetValue("MUIVerb", "Сжать видео", [Microsoft.Win32.RegistryValueKind]::String)
+        $rootKey.SetValue("Icon", "$IcoPath,0", [Microsoft.Win32.RegistryValueKind]::String)
+        $rootKey.SetValue("SubCommands", "", [Microsoft.Win32.RegistryValueKind]::String)
+    } finally {
+        $rootKey.Dispose()
+    }
 
     foreach ($item in $MenuItems) {
-        $subKey = "$rootKey\shell\$($item.Key)"
-        New-Item -Path $subKey -Force | Out-Null
-        Set-ItemProperty -Path $subKey -Name "MUIVerb" -Value $item.Title
-        if ($item.Icon) {
-            Set-ItemProperty -Path $subKey -Name "Icon" -Value $item.Icon
+        $subPath = "$rootSubPath\shell\$($item.Key)"
+        $subKey = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey($subPath, $true)
+        try {
+            $subKey.SetValue("MUIVerb", $item.Title, [Microsoft.Win32.RegistryValueKind]::String)
+            if ($item.Icon) {
+                $subKey.SetValue("Icon", $item.Icon, [Microsoft.Win32.RegistryValueKind]::String)
+            }
+            if ($item.SeparatorAfter) {
+                $subKey.SetValue("CommandFlags", 0x40, [Microsoft.Win32.RegistryValueKind]::DWord)
+            }
+        } finally {
+            $subKey.Dispose()
         }
-        if ($item.SeparatorAfter) {
-            Set-ItemProperty -Path $subKey -Name "CommandFlags" -Value 0x40 -Type DWord
+
+        $cmdKey = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey("$subPath\command", $true)
+        try {
+            $cmdVal = if ($item.Preset) { "`"$ExePath`" --file `"%1`" --quick-preset `"$($item.Preset)`"" } else { "`"$ExePath`" --file `"%1`"" }
+            $cmdKey.SetValue("", $cmdVal, [Microsoft.Win32.RegistryValueKind]::String)
+        } finally {
+            $cmdKey.Dispose()
         }
-        $cmdKey = "$subKey\command"
-        New-Item -Path $cmdKey -Force | Out-Null
-        $cmdVal = if ($item.Preset) { "`"$ExePath`" --file `"%1`" --quick-preset `"$($item.Preset)`"" } else { "`"$ExePath`" --file `"%1`"" }
-        Set-ItemProperty -Path $cmdKey -Name "(Default)" -Value $cmdVal
     }
 }
 
@@ -139,7 +153,7 @@ if ((Test-Path $makeAppx) -and (Test-Path $signTool)) {
 
     $trustedNow = (Test-Path "Cert:\LocalMachine\TrustedPeople\$($cert.Thumbprint)") -or (Test-Path "Cert:\LocalMachine\Root\$($cert.Thumbprint)")
     if ($trustedNow) {
-        Add-AppxPackage -Path $msixPath -ExternalLocation $InstallDir -ForceApplicationShutdown
+        Add-AppxPackage -Path $msixPath -ExternalLocation $InstallDir -ForceUpdateFromAnyVersion
         $pkg = Get-AppxPackage -Name "KadrPress.ShellExtension" -ErrorAction SilentlyContinue
         if ($pkg) {
             Write-Host "✓ Главное меню Windows 11 (Sparse MSIX) успешно зарегистрировано: $($pkg.PackageFullName)" -ForegroundColor Green

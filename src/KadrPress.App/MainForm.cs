@@ -34,6 +34,7 @@ public sealed class MainForm : Form
     private CancellationTokenSource? _encodeCts;
     private bool _webReady;
     private bool _isEncoding;
+    private bool _integrationBusy;
 
     public MainForm(LaunchPayload initialLaunch)
     {
@@ -449,10 +450,19 @@ public sealed class MainForm : Form
                 case "system:reinstall-menu":
                 case "system:uninstall-menu":
                 {
-                    bool uninstall = type == "system:uninstall-menu";
-                    var (ok, outMsg) = await _integration.RunInstallerScriptAsync(uninstall);
-                    var status = await _integration.GetIntegrationStatusAsync();
-                    await SendEventAsync("integration:updated", new { status, ok, output = outMsg });
+                    if (_integrationBusy) break;
+                    _integrationBusy = true;
+                    try
+                    {
+                        bool uninstall = type == "system:uninstall-menu";
+                        var (ok, outMsg) = await _integration.RunInstallerScriptAsync(uninstall);
+                        var status = await _integration.GetIntegrationStatusAsync();
+                        await SendEventAsync("integration:updated", new { status, ok, output = outMsg });
+                    }
+                    finally
+                    {
+                        _integrationBusy = false;
+                    }
                     break;
                 }
 

@@ -1,5 +1,6 @@
 using System.Collections.Specialized;
 using System.Diagnostics;
+using System.Text;
 using Microsoft.Win32;
 
 namespace KadrPress.App.Services;
@@ -147,12 +148,15 @@ public sealed class WindowsIntegrationService
         if (scriptPath == null)
             return (false, $"Скрипт {scriptName} не найден рядом с программой.");
 
+        var escapedPath = scriptPath.Replace("'", "''");
         var psi = new ProcessStartInfo
         {
             FileName = "powershell",
-            Arguments = $"-NoProfile -ExecutionPolicy Bypass -File \"{scriptPath}\"",
+            Arguments = $"-NoProfile -ExecutionPolicy Bypass -Command \"[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; $OutputEncoding = [System.Text.Encoding]::UTF8; & '{escapedPath}'\"",
             RedirectStandardOutput = true,
             RedirectStandardError = true,
+            StandardOutputEncoding = Encoding.UTF8,
+            StandardErrorEncoding = Encoding.UTF8,
             UseShellExecute = false,
             CreateNoWindow = true
         };

@@ -312,14 +312,28 @@
         }
         break;
 
-      case 'integration:updated':
+      case 'integration:updated': {
         state.integration = payload.status;
+        const btnRe = $('btnReinstallMenu');
+        const btnUn = $('btnUninstallMenu');
+        btnRe.disabled = false;
+        btnUn.disabled = false;
+        btnRe.textContent = 'Переустановить меню Проводника';
+        btnUn.textContent = 'Удалить из меню';
+        const logBox = $('integrationLogBox');
+        if (payload.ok) {
+          logBox.classList.add('hidden');
+          logBox.textContent = '';
+          showToast('Меню Проводника успешно обновлено', 'success');
+        } else {
+          logBox.textContent = payload.output || 'Неизвестная ошибка обновления меню.';
+          logBox.classList.remove('hidden');
+          logBox.classList.add('open');
+          showToast('Не удалось обновить меню — подробности в окне настроек', 'error');
+        }
         renderSettingsModal();
-        showToast(
-          payload.ok ? 'Меню Проводника обновлено.' : `Ошибка установки меню: ${payload.output || 'проверьте права'}`,
-          payload.ok ? 'success' : 'error'
-        );
         break;
+      }
 
       case 'ffmpeg:updated':
         state.ffmpeg = payload.ffmpeg;
@@ -1261,8 +1275,20 @@
     $('btnEmptySettings').onclick = openSettings;
     $('btnCloseSettings').onclick = () => $('settingsModal').classList.remove('open');
     $('btnDoneSettings').onclick = () => $('settingsModal').classList.remove('open');
-    $('btnReinstallMenu').onclick = () => post('system:reinstall-menu');
-    $('btnUninstallMenu').onclick = () => post('system:uninstall-menu');
+    $('btnReinstallMenu').onclick = () => {
+      $('btnReinstallMenu').disabled = true;
+      $('btnUninstallMenu').disabled = true;
+      $('btnReinstallMenu').textContent = 'Обновление меню…';
+      $('integrationLogBox').classList.add('hidden');
+      post('system:reinstall-menu');
+    };
+    $('btnUninstallMenu').onclick = () => {
+      $('btnReinstallMenu').disabled = true;
+      $('btnUninstallMenu').disabled = true;
+      $('btnUninstallMenu').textContent = 'Удаление…';
+      $('integrationLogBox').classList.add('hidden');
+      post('system:uninstall-menu');
+    };
     $('btnPickFfmpeg').onclick = () => post('system:pick-ffmpeg');
 
     $('btnSavePresetOpen').onclick = () => {
