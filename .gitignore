@@ -1,0 +1,12 @@
+bin/
+obj/
+dist/
+publish/
+*.msix
+*.cer
+*.pfx
+test_artifacts/
+.vs/
+*.user
+*.suo
+*.log

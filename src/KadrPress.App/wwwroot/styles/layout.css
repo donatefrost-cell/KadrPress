@@ -1,0 +1,315 @@
+.app-shell {
+  display: flex;
+  flex-direction: column;
+  width: 100vw;
+  height: 100vh;
+  background: var(--bg-base);
+  border: 1px solid var(--border-hairline);
+}
+
+/* Titlebar */
+.titlebar {
+  height: 44px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 8px 0 14px;
+  background: var(--bg-well);
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+.titlebar-drag {
+  flex: 1;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  cursor: default;
+}
+
+.brand-mark {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 650;
+  font-size: 14px;
+  letter-spacing: -0.015em;
+  color: var(--ink-primary);
+}
+
+.brand-sub {
+  color: var(--ink-muted);
+  font-weight: 500;
+  font-size: 12px;
+  padding-left: 8px;
+  border-left: 1px solid var(--border-hairline);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.titlebar-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.hw-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  background: var(--accent-gpu-soft);
+  color: var(--accent-gpu);
+  border: 1px solid rgba(217, 164, 65, 0.28);
+}
+
+.hw-pill.cpu-only {
+  background: var(--bg-control);
+  color: var(--ink-secondary);
+  border-color: var(--border-hairline);
+}
+
+.hw-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.win-btn {
+  width: 34px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink-secondary);
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.win-btn:hover {
+  background: var(--bg-control);
+  color: var(--ink-primary);
+}
+
+.win-btn.close:hover {
+  background: var(--accent-danger);
+  color: #fff;
+}
+
+/* Main Workspace */
+.workspace {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(430px, 1.15fr) minmax(410px, 460px);
+  gap: 12px;
+  padding: 12px;
+}
+
+.workspace.hidden {
+  display: none;
+}
+
+/* Left Column */
+.monitor-column {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+}
+
+/* Right Column */
+.deck-column {
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-deck);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-lg);
+  min-height: 0;
+  overflow: hidden;
+}
+
+.deck-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.deck-footer {
+  flex-shrink: 0;
+  padding: 12px 14px;
+  background: var(--bg-well);
+  border-top: 1px solid var(--border-hairline);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* Empty State */
+.empty-stage {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 28px;
+}
+
+.empty-stage.hidden {
+  display: none;
+}
+
+.dropzone-card {
+  width: 100%;
+  max-width: 580px;
+  padding: 44px 36px;
+  border-radius: var(--radius-lg);
+  background: var(--bg-deck);
+  border: 1.5px dashed var(--border-strong);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  transition: border-color 150ms ease, background 150ms ease;
+}
+
+.dropzone-card.drag-over,
+.app-shell.drag-over .dropzone-card {
+  border-color: var(--accent-primary);
+  background: rgba(79, 139, 255, 0.08);
+}
+
+/* Drag overlay when files already loaded */
+.drag-overlay {
+  position: fixed;
+  inset: 44px 0 0 0;
+  background: rgba(18, 21, 27, 0.84);
+  backdrop-filter: blur(6px);
+  border: 2px dashed var(--accent-primary);
+  margin: 10px;
+  border-radius: var(--radius-lg);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 10px;
+  z-index: 90;
+  pointer-events: none;
+}
+
+.drag-overlay.visible {
+  display: flex;
+}
+
+/* Modal */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(10, 12, 16, 0.72);
+  backdrop-filter: blur(4px);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+  padding: 20px;
+}
+
+.modal-backdrop.open {
+  display: flex;
+}
+
+.modal-card {
+  width: 100%;
+  max-width: 520px;
+  background: var(--bg-deck);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-deck);
+  overflow: hidden;
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 18px;
+  background: var(--bg-well);
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+.modal-title {
+  font-size: 14px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.modal-body {
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-height: 70vh;
+  overflow-y: auto;
+}
+
+.modal-footer {
+  padding: 12px 18px;
+  background: var(--bg-well);
+  border-top: 1px solid var(--border-hairline);
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* Toast */
+.toast-stack {
+  position: fixed;
+  bottom: 18px;
+  left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 120;
+  pointer-events: none;
+}
+
+.toast {
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  color: var(--ink-primary);
+  font-size: 12.5px;
+  box-shadow: var(--shadow-deck);
+  max-width: 420px;
+  animation: toastIn 160ms ease;
+}
+
+.toast.success { border-color: rgba(56, 201, 133, 0.5); }
+.toast.error { border-color: rgba(232, 93, 104, 0.6); color: #ffd4d8; }
+.toast.info { border-color: rgba(79, 139, 255, 0.5); }
+
+@keyframes toastIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-width: 1060px) {
+  .workspace {
+    grid-template-columns: 1fr 395px;
+  }
+}
