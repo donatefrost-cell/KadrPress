@@ -19,7 +19,14 @@
     themeMode: 'dark',
     estimate: null,
     useThumbFallback: false,
-    suggestedRes: null
+    suggestedRes: null,
+    loadedMonitorItemId: null,
+    loadedMonitorUrl: null,
+    currentTimeSec: 0,
+    isScrubbing: false,
+    playbackRafId: null,
+    lastTimeLabel: '',
+    lastPctStr: ''
   };
 
   function defaultSettings() {
@@ -242,13 +249,23 @@
         if (payload.lastSettings) {
           state.settings = normalizeSettings(payload.lastSettings);
         }
-        state.queue = payload.queue || [];
+        // Trim never persists across sessions or files by default
+        state.settings.trimStartSeconds = null;
+        state.settings.trimEndSeconds = null;
+
+        state.queue = (payload.queue || []).map((q) => ({
+          ...q,
+          trimStartSeconds: null,
+          trimEndSeconds: null
+        }));
         if (payload.quickPreset) {
           const found = state.presets.find((p) => p.id === payload.quickPreset);
           if (found) {
             state.activePresetId = found.id;
             state.settings = normalizeSettings({
               ...found.settings,
+              trimStartSeconds: null,
+              trimEndSeconds: null,
               outputAction: 'SaveCopy',
               outputFolderMode: state.settings.outputFolderMode,
               customOutputFolder: state.settings.customOutputFolder,
@@ -261,6 +278,7 @@
         if (state.queue.length > 0) {
           state.selectedItemId = state.queue[0].id;
         }
+        syncSettingsTrimFromItem(getSelectedItem());
         renderAll();
         requestEstimate();
         requestAnimationFrame(() => post('ui:rendered'));
@@ -270,23 +288,43 @@
         applyPresetById(payload.presetId);
         break;
 
-      case 'queue:updated':
-        state.queue = payload.queue || [];
+      case 'queue:updated': {
+        const trimById = new Map(state.queue.map((q) => [q.id, {
+          start: q.trimStartSeconds ?? null,
+          end: q.trimEndSeconds ?? null
+        }]));
+        state.queue = (payload.queue || []).map((q) => {
+          const prev = trimById.get(q.id);
+          return {
+            ...q,
+            trimStartSeconds: prev ? prev.start : null,
+            trimEndSeconds: prev ? prev.end : null
+          };
+        });
         if (payload.selectId) {
           state.selectedItemId = payload.selectId;
         } else if (!state.queue.some((q) => q.id === state.selectedItemId)) {
           state.selectedItemId = state.queue.length > 0 ? state.queue[0].id : null;
         }
+        syncSettingsTrimFromItem(getSelectedItem());
         renderWorkspaceVisibility();
         renderQueue();
-        loadSelectedMonitor();
+        loadSelectedMonitor(false);
         syncControlsFromSettings();
         requestEstimate();
         break;
+      }
 
       case 'queue:item-updated': {
         const idx = state.queue.findIndex((q) => q.id === payload.id);
-        if (idx >= 0) state.queue[idx] = payload;
+        if (idx >= 0) {
+          const prev = state.queue[idx];
+          state.queue[idx] = {
+            ...payload,
+            trimStartSeconds: prev.trimStartSeconds ?? null,
+            trimEndSeconds: prev.trimEndSeconds ?? null
+          };
+        }
         if (payload.id === state.selectedItemId) renderGaugePanel();
         renderQueue();
         break;
@@ -310,11 +348,17 @@
         if (item && payload.progress) {
           item.progressPercent = payload.progress.percent;
           item.liveProgress = payload.progress;
+          const pctStr = `${Math.round(payload.progress.percent || 0)}%`;
+          const pill = document.querySelector(`.queue-item[data-item-id="${payload.itemId}"] [data-role="status-pill"]`);
+          if (pill) {
+            pill.textContent = pctStr;
+          } else {
+            renderQueue();
+          }
         }
         if (payload.itemId === state.selectedItemId && payload.progress) {
           renderLiveProgress(payload.progress);
         }
-        renderQueue();
         break;
       }
 
@@ -392,6 +436,17 @@
 
   function getSelectedItem() {
     return state.queue.find((q) => q.id === state.selectedItemId) || null;
+  }
+
+  function getSelectedDuration(item = getSelectedItem()) {
+    const video = $('previewVideo');
+    const vDur = (video && Number.isFinite(video.duration) && video.duration > 0) ? video.duration : 0;
+    return Math.max(0.1, item?.probe?.durationSeconds || vDur || 10);
+  }
+
+  function syncSettingsTrimFromItem(item) {
+    state.settings.trimStartSeconds = item?.trimStartSeconds ?? null;
+    state.settings.trimEndSeconds = item?.trimEndSeconds ?? null;
   }
 
   function renderAll() {
@@ -686,17 +741,84 @@
     sel.value = String(Math.min(state.settings.audioStreamIndex || 0, streams.length - 1));
   }
 
-  function loadSelectedMonitor() {
+  function stopPlaybackRaf() {
+    if (state.playbackRafId != null) {
+      cancelAnimationFrame(state.playbackRafId);
+      state.playbackRafId = null;
+    }
+  }
+
+  function startPlaybackRaf() {
+    stopPlaybackRaf();
+    const video = $('previewVideo');
+    const tick = () => {
+      if (!video || video.paused || video.ended || state.useThumbFallback || state.isScrubbing) {
+        state.playbackRafId = null;
+        return;
+      }
+      updatePlaybackBar(video.currentTime, getSelectedDuration());
+      state.playbackRafId = requestAnimationFrame(tick);
+    };
+    state.playbackRafId = requestAnimationFrame(tick);
+  }
+
+  function updatePlaybackBar(curSec, durSec) {
+    const dur = Math.max(0.1, durSec || 10);
+    const clampedCur = Math.max(0, Math.min(dur, Number.isFinite(curSec) ? curSec : 0));
+    state.currentTimeSec = clampedCur;
+
+    const pctStr = `${((clampedCur / dur) * 100).toFixed(2)}%`;
+    if (pctStr !== state.lastPctStr) {
+      state.lastPctStr = pctStr;
+      $('playbackFill').style.width = pctStr;
+      $('playbackThumb').style.left = pctStr;
+    }
+
+    const label = `${formatTime(clampedCur)} / ${formatTime(dur)}`;
+    if (label !== state.lastTimeLabel) {
+      state.lastTimeLabel = label;
+      $('timeReadout').textContent = label;
+    }
+  }
+
+  function updateTrimMarkers() {
+    const item = getSelectedItem();
+    const dur = getSelectedDuration(item);
+    const rawStart = item?.trimStartSeconds ?? state.settings.trimStartSeconds;
+    const rawEnd = item?.trimEndSeconds ?? state.settings.trimEndSeconds;
+    const start = Math.max(0, Math.min(dur - 0.1, rawStart ?? 0));
+    const end = Math.max(start + 0.1, Math.min(dur, rawEnd ?? dur));
+
+    const hasTrimStart = rawStart != null && start > 0.05;
+    const hasTrimEnd = rawEnd != null && end < dur - 0.05;
+    $('trimCutLeft').classList.toggle('hidden', !hasTrimStart);
+    $('trimCutLeft').style.width = `${(start / dur) * 100}%`;
+    $('trimCutRight').classList.toggle('hidden', !hasTrimEnd);
+    $('trimCutRight').style.width = `${Math.max(0, ((dur - end) / dur) * 100)}%`;
+
+    $('inputTrimStart').value = formatTime(start);
+    $('inputTrimEnd').value = formatTime(end);
+  }
+
+  function loadSelectedMonitor(force = false) {
     const item = getSelectedItem();
     const video = $('previewVideo');
     const img = $('previewThumb');
     const badges = $('monitorBadges');
 
     if (!item || !item.probe) {
+      stopPlaybackRaf();
+      video.pause();
       video.removeAttribute('src');
+      video.load();
       video.classList.add('hidden');
       img.classList.add('hidden');
       badges.innerHTML = '';
+      state.loadedMonitorItemId = null;
+      state.loadedMonitorUrl = null;
+      state.lastPctStr = '';
+      state.lastTimeLabel = '';
+      $('btnPlayToggle').textContent = '▶ Пуск';
       renderGaugePanel();
       return;
     }
@@ -721,51 +843,49 @@
       badges.appendChild(hdr);
     }
 
-    state.currentTimeSec = 0;
-    state.useThumbFallback = false;
-    img.classList.add('hidden');
-    if (item.mediaUrl) {
-      video.classList.remove('hidden');
-      video.src = item.mediaUrl;
-      video.load();
-    } else {
-      video.removeAttribute('src');
-      video.classList.add('hidden');
-    }
-    $('btnPlayToggle').textContent = '▶ Пуск';
+    const nextUrl = item.mediaUrl || null;
+    const mustReload = force
+      || state.loadedMonitorItemId !== item.id
+      || state.loadedMonitorUrl !== nextUrl;
 
-    updateTrimUi();
+    if (mustReload) {
+      stopPlaybackRaf();
+      video.pause();
+      state.loadedMonitorItemId = item.id;
+      state.loadedMonitorUrl = nextUrl;
+      state.currentTimeSec = 0;
+      state.lastPctStr = '';
+      state.lastTimeLabel = '';
+      state.useThumbFallback = false;
+      img.classList.add('hidden');
+
+      if (nextUrl) {
+        video.classList.remove('hidden');
+        video.src = nextUrl;
+        video.currentTime = 0;
+        video.load();
+      } else {
+        video.removeAttribute('src');
+        video.classList.add('hidden');
+      }
+      $('btnPlayToggle').textContent = '▶ Пуск';
+      updatePlaybackBar(0, p.durationSeconds || 10);
+    }
+
+    updateTrimMarkers();
     populateAudioTracks();
     renderGaugePanel();
   }
 
   function updateTrimUi() {
     const item = getSelectedItem();
-    const dur = Math.max(0.1, item?.probe?.durationSeconds || 10);
-    const start = Math.max(0, Math.min(dur - 0.1, state.settings.trimStartSeconds ?? 0));
-    const end = Math.max(start + 0.1, Math.min(dur, state.settings.trimEndSeconds ?? dur));
-
+    const dur = getSelectedDuration(item);
     const video = $('previewVideo');
     const cur = (video && Number.isFinite(video.currentTime) && !video.classList.contains('hidden'))
       ? video.currentTime
       : (state.currentTimeSec || 0);
-    const clampedCur = Math.max(0, Math.min(dur, cur));
-    state.currentTimeSec = clampedCur;
-
-    const pct = (clampedCur / dur) * 100;
-    $('playbackFill').style.width = `${pct}%`;
-    $('playbackThumb').style.left = `${pct}%`;
-
-    const hasTrimStart = state.settings.trimStartSeconds != null && start > 0.05;
-    const hasTrimEnd = state.settings.trimEndSeconds != null && end < dur - 0.05;
-    $('trimCutLeft').classList.toggle('hidden', !hasTrimStart);
-    $('trimCutLeft').style.width = `${(start / dur) * 100}%`;
-    $('trimCutRight').classList.toggle('hidden', !hasTrimEnd);
-    $('trimCutRight').style.width = `${Math.max(0, ((dur - end) / dur) * 100)}%`;
-
-    $('inputTrimStart').value = formatTime(start);
-    $('inputTrimEnd').value = formatTime(end);
-    $('timeReadout').textContent = `${formatTime(clampedCur)} / ${formatTime(dur)}`;
+    updateTrimMarkers();
+    updatePlaybackBar(cur, dur);
   }
 
   function renderGaugePanel() {
@@ -899,10 +1019,13 @@
     state.queue.forEach((q) => {
       const row = document.createElement('div');
       row.className = `queue-item ${q.id === state.selectedItemId ? 'active' : ''}`;
+      row.dataset.itemId = q.id;
       row.onclick = () => {
+        if (state.selectedItemId === q.id) return;
         state.selectedItemId = q.id;
+        syncSettingsTrimFromItem(q);
         renderQueue();
-        loadSelectedMonitor();
+        loadSelectedMonitor(false);
         syncControlsFromSettings();
         requestEstimate();
       };
@@ -927,6 +1050,7 @@
 
       const pill = document.createElement('span');
       pill.className = `status-pill ${q.status}`;
+      pill.dataset.role = 'status-pill';
       if (q.status === 'encoding') pill.textContent = `${Math.round(q.progressPercent || 0)}%`;
       else if (q.status === 'done') pill.textContent = `✓ ${formatBytes(q.outputBytes)}`;
       else if (q.status === 'warning') pill.textContent = `⚠ ${formatBytes(q.outputBytes)}`;
@@ -1066,6 +1190,7 @@
     const video = $('previewVideo');
     const img = $('previewThumb');
     video.addEventListener('error', () => {
+      stopPlaybackRaf();
       const item = getSelectedItem();
       if (!item || !item.thumbUrl) return;
       state.useThumbFallback = true;
@@ -1073,104 +1198,188 @@
       img.classList.remove('hidden');
       img.src = item.thumbUrl;
     });
-    video.addEventListener('timeupdate', () => {
-      const item = getSelectedItem();
-      const dur = Math.max(0.1, item?.probe?.durationSeconds || video.duration || 10);
-      const end = state.settings.trimEndSeconds ?? dur;
-      if (video.currentTime > end) {
-        video.pause();
-        video.currentTime = state.settings.trimStartSeconds ?? 0;
-        $('btnPlayToggle').textContent = '▶ Пуск';
+    video.addEventListener('loadedmetadata', () => {
+      if (!state.isScrubbing && video.paused) {
+        updatePlaybackBar(video.currentTime || 0, getSelectedDuration());
       }
-      updateTrimUi();
     });
-    $('btnPlayToggle').onclick = () => {
+    video.addEventListener('play', () => {
+      $('btnPlayToggle').textContent = '❚❚ Пауза';
+      startPlaybackRaf();
+    });
+    video.addEventListener('pause', () => {
+      $('btnPlayToggle').textContent = '▶ Пуск';
+      stopPlaybackRaf();
+      if (!state.isScrubbing) {
+        updatePlaybackBar(video.currentTime, getSelectedDuration());
+      }
+    });
+    video.addEventListener('ended', () => {
+      $('btnPlayToggle').textContent = '▶ Пуск';
+      stopPlaybackRaf();
+      const dur = getSelectedDuration();
+      updatePlaybackBar(dur, dur);
+    });
+    video.addEventListener('seeked', () => {
+      if (!state.isScrubbing && video.paused) {
+        updatePlaybackBar(video.currentTime, getSelectedDuration());
+      }
+    });
+
+    function togglePlayPause() {
       if (state.useThumbFallback) {
         showToast('Для этого формата доступен покадровый предпросмотр на шкале обрезки', 'info');
         return;
       }
-      if (video.paused) {
-        const start = state.settings.trimStartSeconds ?? 0;
-        if (video.currentTime < start) video.currentTime = start;
+      if (video.paused || video.ended) {
+        const dur = getSelectedDuration();
+        if (video.ended || video.currentTime >= dur - 0.15) {
+          video.currentTime = 0;
+        }
         video.play().catch(() => {});
-        $('btnPlayToggle').textContent = '❚❚ Пауза';
       } else {
         video.pause();
-        $('btnPlayToggle').textContent = '▶ Пуск';
       }
-    };
+    }
+    $('btnPlayToggle').onclick = togglePlayPause;
+    video.onclick = togglePlayPause;
 
-    function seekMonitor(sec) {
+    function seekMonitor(sec, fast = false) {
       const item = getSelectedItem();
       if (!item) return;
-      const dur = Math.max(0.1, item?.probe?.durationSeconds || 10);
+      const dur = getSelectedDuration(item);
       const clamped = Math.max(0, Math.min(dur, sec));
-      state.currentTimeSec = clamped;
+      updatePlaybackBar(clamped, dur);
       if (!state.useThumbFallback && item.mediaUrl) {
-        video.currentTime = clamped;
+        if (fast && typeof video.fastSeek === 'function') {
+          video.fastSeek(clamped);
+        } else {
+          video.currentTime = clamped;
+        }
       } else if (item.thumbBaseUrl) {
         img.src = `${item.thumbBaseUrl}&t=${clamped.toFixed(2)}`;
       }
-      updateTrimUi();
-    }
-
-    function scrubFromClientX(clientX) {
-      const item = getSelectedItem();
-      const dur = Math.max(0.1, item?.probe?.durationSeconds || 10);
-      const rect = $('playbackRail').getBoundingClientRect();
-      const frac = Math.max(0, Math.min(1, (clientX - rect.left) / Math.max(1, rect.width)));
-      seekMonitor(Math.round(frac * dur * 10) / 10);
     }
 
     $('playbackRail').addEventListener('mousedown', (e) => {
-      scrubFromClientX(e.clientX);
-      const onMove = (me) => scrubFromClientX(me.clientX);
-      const onUp = () => {
+      const item = getSelectedItem();
+      if (!item) return;
+      const dur = getSelectedDuration(item);
+      const rect = $('playbackRail').getBoundingClientRect();
+      const wasPlaying = !state.useThumbFallback && !video.paused;
+      if (wasPlaying) video.pause();
+
+      state.isScrubbing = true;
+      $('playbackThumb').classList.add('dragging');
+
+      let lastSeekMs = 0;
+      let thumbTimer = null;
+
+      const computeSec = (clientX) => {
+        const frac = Math.max(0, Math.min(1, (clientX - rect.left) / Math.max(1, rect.width)));
+        return Math.round(frac * dur * 10) / 10;
+      };
+
+      const applyScrub = (clientX, isFinal) => {
+        const sec = computeSec(clientX);
+        updatePlaybackBar(sec, dur);
+
+        if (!state.useThumbFallback && item.mediaUrl) {
+          if (isFinal) {
+            seekMonitor(sec, false);
+          } else {
+            const now = performance.now();
+            if (now - lastSeekMs >= 65) {
+              lastSeekMs = now;
+              seekMonitor(sec, true);
+            }
+          }
+        } else if (item.thumbBaseUrl) {
+          clearTimeout(thumbTimer);
+          if (isFinal) {
+            img.src = `${item.thumbBaseUrl}&t=${sec.toFixed(2)}`;
+          } else {
+            thumbTimer = setTimeout(() => {
+              img.src = `${item.thumbBaseUrl}&t=${sec.toFixed(2)}`;
+            }, 150);
+          }
+        }
+      };
+
+      applyScrub(e.clientX, false);
+
+      const onMove = (me) => applyScrub(me.clientX, false);
+      const onUp = (ue) => {
         window.removeEventListener('mousemove', onMove);
         window.removeEventListener('mouseup', onUp);
+        applyScrub(ue.clientX, true);
+        state.isScrubbing = false;
+        $('playbackThumb').classList.remove('dragging');
+        if (wasPlaying) video.play().catch(() => {});
       };
       window.addEventListener('mousemove', onMove);
       window.addEventListener('mouseup', onUp);
     });
 
+    const setActiveItemTrim = (startSec, endSec) => {
+      const item = getSelectedItem();
+      if (item) {
+        item.trimStartSeconds = startSec;
+        item.trimEndSeconds = endSec;
+      }
+      state.settings.trimStartSeconds = startSec;
+      state.settings.trimEndSeconds = endSec;
+    };
+
     $('btnSetTrimStart').onclick = () => {
       const item = getSelectedItem();
-      const dur = Math.max(0.1, item?.probe?.durationSeconds || 10);
-      const end = state.settings.trimEndSeconds ?? dur;
-      state.settings.trimStartSeconds = Math.min(state.currentTimeSec || 0, Math.max(0, end - 0.5));
-      updateTrimUi();
+      const dur = getSelectedDuration(item);
+      const end = (item?.trimEndSeconds ?? state.settings.trimEndSeconds) ?? dur;
+      const newStart = Math.min(state.currentTimeSec || 0, Math.max(0, end - 0.5));
+      setActiveItemTrim(newStart, item?.trimEndSeconds ?? state.settings.trimEndSeconds ?? null);
+      updateTrimMarkers();
       requestEstimate();
     };
 
     $('btnSetTrimEnd').onclick = () => {
       const item = getSelectedItem();
-      const dur = Math.max(0.1, item?.probe?.durationSeconds || 10);
-      const start = state.settings.trimStartSeconds ?? 0;
-      state.settings.trimEndSeconds = Math.max(state.currentTimeSec || dur, Math.min(dur, start + 0.5));
-      updateTrimUi();
+      const dur = getSelectedDuration(item);
+      const start = (item?.trimStartSeconds ?? state.settings.trimStartSeconds) ?? 0;
+      const newEnd = Math.max(state.currentTimeSec || dur, Math.min(dur, start + 0.5));
+      setActiveItemTrim(item?.trimStartSeconds ?? state.settings.trimStartSeconds ?? null, newEnd);
+      updateTrimMarkers();
       requestEstimate();
     };
 
     $('inputTrimStart').onchange = () => {
       const val = parseTime($('inputTrimStart').value);
       if (val != null) {
-        state.settings.trimStartSeconds = val;
-        seekMonitor(val);
+        const item = getSelectedItem();
+        const dur = getSelectedDuration(item);
+        const end = (item?.trimEndSeconds ?? state.settings.trimEndSeconds) ?? dur;
+        const clamped = Math.max(0, Math.min(end - 0.5, val));
+        setActiveItemTrim(clamped, item?.trimEndSeconds ?? state.settings.trimEndSeconds ?? null);
+        updateTrimMarkers();
+        seekMonitor(clamped, false);
         requestEstimate();
       }
     };
     $('inputTrimEnd').onchange = () => {
       const val = parseTime($('inputTrimEnd').value);
       if (val != null) {
-        state.settings.trimEndSeconds = val;
-        seekMonitor(val);
+        const item = getSelectedItem();
+        const dur = getSelectedDuration(item);
+        const start = (item?.trimStartSeconds ?? state.settings.trimStartSeconds) ?? 0;
+        const clamped = Math.min(dur, Math.max(start + 0.5, val));
+        setActiveItemTrim(item?.trimStartSeconds ?? state.settings.trimStartSeconds ?? null, clamped);
+        updateTrimMarkers();
+        seekMonitor(clamped, false);
         requestEstimate();
       }
     };
     $('btnResetTrim').onclick = () => {
-      state.settings.trimStartSeconds = null;
-      state.settings.trimEndSeconds = null;
-      updateTrimUi();
+      setActiveItemTrim(null, null);
+      updateTrimMarkers();
       requestEstimate();
     };
 
@@ -1327,11 +1536,26 @@
     $('btnCopyCmd').onclick = () => {
       post('system:copy-text', { text: $('cmdDrawer').textContent || '' });
     };
+    const startQueueEncoding = () => {
+      const itemTrims = {};
+      state.queue.forEach((q) => {
+        itemTrims[q.id] = {
+          start: q.trimStartSeconds ?? null,
+          end: q.trimEndSeconds ?? null
+        };
+      });
+      post('compress:start', {
+        settings: state.settings,
+        itemIds: state.queue.map((q) => q.id),
+        itemTrims
+      });
+    };
+
     $('btnPrimaryEncode').onclick = () => {
       if (state.isEncoding) {
         post('compress:cancel');
       } else {
-        post('compress:start', { settings: state.settings, itemIds: state.queue.map((q) => q.id) });
+        startQueueEncoding();
       }
     };
 
@@ -1385,7 +1609,7 @@
         $('presetModal').classList.remove('open');
         $('themePopover').classList.remove('open');
       } else if (e.ctrlKey && e.key === 'Enter' && state.queue.length > 0 && !state.isEncoding) {
-        post('compress:start', { settings: state.settings, itemIds: state.queue.map((q) => q.id) });
+        startQueueEncoding();
       } else if (e.code === 'Space' && state.queue.length > 0) {
         e.preventDefault();
         $('btnPlayToggle').click();

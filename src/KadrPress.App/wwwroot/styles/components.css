@@ -184,6 +184,10 @@
   display: block;
 }
 
+.monitor-viewport video {
+  cursor: pointer;
+}
+
 .monitor-badges {
   position: absolute;
   left: 12px;
@@ -197,8 +201,8 @@
 .badge-chip {
   padding: 4px 10px;
   border-radius: var(--md-shape-full);
-  background: rgba(16, 17, 22, 0.78);
-  backdrop-filter: blur(8px);
+  background: rgba(14, 15, 20, 0.84);
+  border: 1px solid rgba(255, 255, 255, 0.08);
   font-size: 11px;
   font-weight: 600;
   color: #F2F3F8;
@@ -269,6 +273,11 @@
 }
 
 .playback-thumb:hover {
+  transform: translate(-50%, -50%) scale(1.12);
+}
+
+.playback-thumb.dragging {
+  transition: none;
   transform: translate(-50%, -50%) scale(1.12);
 }
 

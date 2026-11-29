@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using KadrPress.Core.Models;
 
 namespace KadrPress.Core.Services;
@@ -8,7 +9,8 @@ public sealed class PresetCatalog
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         WriteIndented = true,
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        Converters = { new JsonStringEnumConverter() }
     };
 
     private readonly string _configDir;
@@ -250,8 +252,10 @@ public sealed class PresetCatalog
             IsBuiltIn = false,
             Settings = settings.Clone()
         };
+        preset.Settings.TrimStartSeconds = null;
+        preset.Settings.TrimEndSeconds = null;
         list.Add(preset);
-        File.WriteAllText(PresetsFilePath, JsonSerializer.Serialize(list, JsonOptions));
+        WriteFileAtomic(PresetsFilePath, JsonSerializer.Serialize(list, JsonOptions));
         return preset;
     }
 
@@ -265,7 +269,7 @@ public sealed class PresetCatalog
         if (removed > 0)
         {
             Directory.CreateDirectory(_configDir);
-            File.WriteAllText(PresetsFilePath, JsonSerializer.Serialize(list, JsonOptions));
+            WriteFileAtomic(PresetsFilePath, JsonSerializer.Serialize(list, JsonOptions));
             return true;
         }
         return false;
@@ -280,6 +284,16 @@ public sealed class PresetCatalog
         {
             var json = File.ReadAllText(ConfigFilePath);
             var loaded = JsonSerializer.Deserialize<AppUserConfig>(json, JsonOptions) ?? new AppUserConfig { SchemaVersion = 2 };
+            bool needsSave = false;
+
+            loaded.LastUsedSettings ??= new CompressionSettings();
+            if (loaded.LastUsedSettings.TrimStartSeconds != null || loaded.LastUsedSettings.TrimEndSeconds != null)
+            {
+                loaded.LastUsedSettings.TrimStartSeconds = null;
+                loaded.LastUsedSettings.TrimEndSeconds = null;
+                needsSave = true;
+            }
+
             if (loaded.SchemaVersion < 2)
             {
                 if (loaded.LastUsedSettings.OutputFolderMode == OutputFolderMode.SameFolder
@@ -290,8 +304,12 @@ public sealed class PresetCatalog
                 loaded.SchemaVersion = 2;
                 if (string.IsNullOrWhiteSpace(loaded.ThemeSeed)) loaded.ThemeSeed = "system";
                 if (string.IsNullOrWhiteSpace(loaded.ThemeMode)) loaded.ThemeMode = "dark";
-                SaveUserConfig(loaded);
+                needsSave = true;
             }
+
+            if (needsSave)
+                SaveUserConfig(loaded);
+
             return loaded;
         }
         catch
@@ -303,8 +321,29 @@ public sealed class PresetCatalog
     public void SaveUserConfig(AppUserConfig config)
     {
         config.SchemaVersion = 2;
+        var sanitizedSettings = (config.LastUsedSettings ?? new CompressionSettings()).Clone();
+        sanitizedSettings.TrimStartSeconds = null;
+        sanitizedSettings.TrimEndSeconds = null;
+
+        var toSave = new AppUserConfig
+        {
+            SchemaVersion = 2,
+            CustomFfmpegPath = config.CustomFfmpegPath,
+            CustomFfprobePath = config.CustomFfprobePath,
+            ThemeSeed = string.IsNullOrWhiteSpace(config.ThemeSeed) ? "system" : config.ThemeSeed,
+            ThemeMode = string.IsNullOrWhiteSpace(config.ThemeMode) ? "dark" : config.ThemeMode,
+            LastUsedSettings = sanitizedSettings
+        };
+
         Directory.CreateDirectory(_configDir);
-        File.WriteAllText(ConfigFilePath, JsonSerializer.Serialize(config, JsonOptions));
+        WriteFileAtomic(ConfigFilePath, JsonSerializer.Serialize(toSave, JsonOptions));
+    }
+
+    private static void WriteFileAtomic(string path, string content)
+    {
+        var tmp = $"{path}.tmp";
+        File.WriteAllText(tmp, content);
+        File.Move(tmp, path, overwrite: true);
     }
 
     private static PresetDefinition ClonePreset(PresetDefinition src) => new()

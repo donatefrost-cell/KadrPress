@@ -111,12 +111,6 @@
         <span class="mono" style="font-size:11px; color:var(--md-sys-color-on-surface-variant);">MP4 · MKV · MOV · AVI · WebM · WMV · FLV · M4V · TS</span>
       </div>
     </main>
-    <script>
-      if (window.__kadrHasInitialFiles) {
-        document.getElementById('emptyStage').classList.add('hidden');
-        document.getElementById('workspace').classList.remove('hidden');
-      }
-    </script>
 
     <!-- Main 2-Column Material You Studio -->
     <main id="workspace" class="workspace hidden">
@@ -124,7 +118,7 @@
       <section class="monitor-column">
         <div class="monitor-card">
           <div class="monitor-viewport">
-            <video id="previewVideo" playsinline preload="metadata"></video>
+            <video id="previewVideo" playsinline preload="auto"></video>
             <img id="previewThumb" class="hidden" alt="Предпросмотр кадра" />
             <div id="monitorBadges" class="monitor-badges"></div>
           </div>
@@ -572,6 +566,12 @@
         </div>
       </aside>
     </main>
+    <script>
+      if (window.__kadrHasInitialFiles) {
+        document.getElementById('emptyStage').classList.add('hidden');
+        document.getElementById('workspace').classList.remove('hidden');
+      }
+    </script>
 
     <!-- Drag Overlay -->
     <div id="dragOverlay" class="drag-overlay">

@@ -32,7 +32,7 @@
 
 ## Установка (для любого пользователя Windows 10 / 11)
 
-1. Перейдите в раздел **[Releases](https://github.com/donatefrost-cell/KadrPress/releases/latest)** и скачайте архив **`KadrPress-v1.0.0-win-x64.zip`**.
+1. Перейдите в раздел **[Releases](https://github.com/donatefrost-cell/KadrPress/releases/latest)** и скачайте архив **`KadrPress-v1.0.1-win-x64.zip`**.
 2. Распакуйте архив в любую временную папку и запустите **`Установить КадрПресс.cmd`** *(устанавливает приложение в `%LocalAppData%\Programs\KadrPress`, ничего не требует устанавливать отдельно — .NET уже включён в сборку, а при отсутствии `ffmpeg` предложит установить его через `winget`)*.
 3. Чтобы пункт **«Сжать видео»** появился сразу в верхнем меню Windows 11 (по первому ПКМ), подтвердите одноразовый запрос UAC для доверия локальному сертификату меню (`KadrPressLocal.cer`).
 
@@ -51,7 +51,7 @@ dotnet test tests/KadrPress.Core.Tests/KadrPress.Core.Tests.csproj
 # 2. Собрать и установить локально
 powershell -ExecutionPolicy Bypass -File installer/install.ps1
 
-# 3. Собрать автономный релизный ZIP (dist/KadrPress-v1.0.0-win-x64.zip)
+# 3. Собрать автономный релизный ZIP (dist/KadrPress-v1.0.1-win-x64.zip)
 powershell -ExecutionPolicy Bypass -File installer/build-release.ps1
 ```
 

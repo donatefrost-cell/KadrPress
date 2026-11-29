@@ -1,8 +1,10 @@
+using System.Buffers;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
+using KadrPress.Core.Services;
 
 namespace KadrPress.App.Services;
 
@@ -39,6 +41,12 @@ public sealed class LocalMediaServer : IDisposable
     public void UnregisterFile(string id)
     {
         _files.TryRemove(id, out _);
+        var prefix = $"{id}_";
+        foreach (var key in _thumbCache.Keys)
+        {
+            if (key.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                _thumbCache.TryRemove(key, out _);
+        }
     }
 
     public string GetMediaUrl(string id) => $"{BaseUrl}/media?id={Uri.EscapeDataString(id)}&token={_token}";
@@ -157,9 +165,25 @@ public sealed class LocalMediaServer : IDisposable
                 return;
             }
 
+            using var thumbCts = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token);
+            thumbCts.CancelAfter(TimeSpan.FromSeconds(10));
+
             using var ms = new MemoryStream();
-            await proc.StandardOutput.BaseStream.CopyToAsync(ms, _cts.Token);
-            await proc.WaitForExitAsync(_cts.Token);
+            var stderrTask = proc.StandardError.ReadToEndAsync(thumbCts.Token);
+            try
+            {
+                await proc.StandardOutput.BaseStream.CopyToAsync(ms, thumbCts.Token);
+                await proc.WaitForExitAsync(thumbCts.Token);
+                await stderrTask;
+            }
+            catch (OperationCanceledException) when (!_cts.IsCancellationRequested)
+            {
+                try { if (!proc.HasExited) proc.Kill(entireProcessTree: true); } catch { }
+                resp.StatusCode = 504;
+                resp.Close();
+                return;
+            }
+
             jpegBytes = ms.ToArray();
             if (jpegBytes.Length > 0)
             {
@@ -178,42 +202,46 @@ public sealed class LocalMediaServer : IDisposable
         resp.ContentType = "image/jpeg";
         resp.ContentLength64 = jpegBytes.Length;
         resp.AddHeader("Cache-Control", "max-age=60");
-        await resp.OutputStream.WriteAsync(jpegBytes, _cts.Token);
-        resp.Close();
+        try
+        {
+            await resp.OutputStream.WriteAsync(jpegBytes, _cts.Token);
+            resp.Close();
+        }
+        catch (Exception ex) when (ex is HttpListenerException or IOException or OperationCanceledException)
+        {
+            // Client navigated away or canceled request
+        }
     }
 
     private async Task HandleMediaStreamAsync(HttpListenerRequest req, HttpListenerResponse resp, string filePath)
     {
+        const int StreamBufferBytes = 262144;
         var fi = new FileInfo(filePath);
         long total = fi.Length;
-        long start = 0;
-        long end = total - 1;
-        bool isPartial = false;
+        var range = HttpRangeHelper.Parse(
+            req.Headers["Range"],
+            total,
+            HttpRangeHelper.DefaultMaxOpenEndedChunkBytes);
 
-        var rangeHeader = req.Headers["Range"];
-        if (!string.IsNullOrWhiteSpace(rangeHeader) && rangeHeader.StartsWith("bytes=", StringComparison.OrdinalIgnoreCase))
-        {
-            var spec = rangeHeader["bytes=".Length..].Split(',')[0].Trim();
-            var parts = spec.Split('-');
-            if (parts.Length == 2)
-            {
-                if (long.TryParse(parts[0], out var parsedStart))
-                    start = Math.Clamp(parsedStart, 0, Math.Max(0, total - 1));
-                if (long.TryParse(parts[1], out var parsedEnd))
-                    end = Math.Clamp(parsedEnd, start, Math.Max(0, total - 1));
-                isPartial = true;
-            }
-        }
-
-        long length = Math.Max(0, end - start + 1);
         resp.ContentType = GetMimeType(Path.GetExtension(filePath));
         resp.AddHeader("Accept-Ranges", "bytes");
         resp.AddHeader("Access-Control-Allow-Origin", "*");
+        resp.AddHeader("Cache-Control", "no-store");
 
-        if (isPartial)
+        if (range.IsUnsatisfiable)
+        {
+            resp.StatusCode = 416;
+            resp.AddHeader("Content-Range", $"bytes */{total}");
+            resp.Close();
+            return;
+        }
+
+        long length = total == 0 ? 0 : Math.Max(0, range.End - range.Start + 1);
+
+        if (range.IsPartial)
         {
             resp.StatusCode = 206;
-            resp.AddHeader("Content-Range", $"bytes {start}-{end}/{total}");
+            resp.AddHeader("Content-Range", $"bytes {range.Start}-{range.End}/{total}");
         }
         else
         {
@@ -221,21 +249,44 @@ public sealed class LocalMediaServer : IDisposable
         }
         resp.ContentLength64 = length;
 
-        await using var fs = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, 65536, useAsync: true);
-        fs.Seek(start, SeekOrigin.Begin);
-
-        var buffer = new byte[65536];
-        long remaining = length;
-        while (remaining > 0 && !_cts.IsCancellationRequested)
+        if (string.Equals(req.HttpMethod, "HEAD", StringComparison.OrdinalIgnoreCase) || length == 0)
         {
-            int toRead = (int)Math.Min(buffer.Length, remaining);
-            int read = await fs.ReadAsync(buffer.AsMemory(0, toRead), _cts.Token);
-            if (read <= 0) break;
-            await resp.OutputStream.WriteAsync(buffer.AsMemory(0, read), _cts.Token);
-            remaining -= read;
+            resp.Close();
+            return;
         }
 
-        resp.Close();
+        await using var fs = new FileStream(
+            filePath,
+            FileMode.Open,
+            FileAccess.Read,
+            FileShare.ReadWrite,
+            StreamBufferBytes,
+            FileOptions.Asynchronous | FileOptions.SequentialScan);
+        if (range.Start > 0)
+            fs.Seek(range.Start, SeekOrigin.Begin);
+
+        byte[] buffer = ArrayPool<byte>.Shared.Rent(StreamBufferBytes);
+        try
+        {
+            long remaining = length;
+            while (remaining > 0 && !_cts.IsCancellationRequested)
+            {
+                int toRead = (int)Math.Min(buffer.Length, remaining);
+                int read = await fs.ReadAsync(buffer.AsMemory(0, toRead), _cts.Token);
+                if (read <= 0) break;
+                await resp.OutputStream.WriteAsync(buffer.AsMemory(0, read), _cts.Token);
+                remaining -= read;
+            }
+            resp.Close();
+        }
+        catch (Exception ex) when (ex is HttpListenerException or IOException or OperationCanceledException)
+        {
+            // Normal when WebView2 aborts a range request during seeking
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(buffer);
+        }
     }
 
     private static string GetMimeType(string ext) => ext.ToLowerInvariant() switch

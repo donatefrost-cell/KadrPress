@@ -112,4 +112,79 @@ public class SafeFileFinalizerAndPresetTests : IDisposable
             Assert.True(File.Exists(Path.Combine(_tempDir, "hw_cache.json")));
         }
     }
+
+    [Fact]
+    public void PresetCatalog_NeverPersistsTrimTimestamps_AndHealsLegacyConfig()
+    {
+        var catalog = new PresetCatalog(_tempDir);
+        var cfg = new AppUserConfig
+        {
+            LastUsedSettings = new CompressionSettings
+            {
+                TrimStartSeconds = 129.6,
+                TrimEndSeconds = 200.0
+            }
+        };
+
+        catalog.SaveUserConfig(cfg);
+        Assert.Equal(129.6, cfg.LastUsedSettings.TrimStartSeconds);
+        Assert.Equal(200.0, cfg.LastUsedSettings.TrimEndSeconds);
+
+        var reloaded = catalog.LoadUserConfig();
+        Assert.Null(reloaded.LastUsedSettings.TrimStartSeconds);
+        Assert.Null(reloaded.LastUsedSettings.TrimEndSeconds);
+
+        File.WriteAllText(catalog.ConfigFilePath, """
+        {
+          "schemaVersion": 2,
+          "lastUsedSettings": {
+            "trimStartSeconds": 129.6,
+            "trimEndSeconds": 240.2
+          }
+        }
+        """);
+
+        var healed = catalog.LoadUserConfig();
+        Assert.Null(healed.LastUsedSettings.TrimStartSeconds);
+        Assert.Null(healed.LastUsedSettings.TrimEndSeconds);
+        Assert.DoesNotContain("129.6", File.ReadAllText(catalog.ConfigFilePath));
+
+        var custom = catalog.SaveCustomPreset("Trimmed", "Desc", new CompressionSettings { TrimStartSeconds = 42.0, TrimEndSeconds = 90.0 });
+        Assert.Null(custom.Settings.TrimStartSeconds);
+        Assert.Null(custom.Settings.TrimEndSeconds);
+    }
+
+    [Fact]
+    public void HttpRangeHelper_CapsOpenEndedRange_AndHandlesExplicitSuffixAndUnsatisfiable()
+    {
+        const long hundredMb = 100L * 1024 * 1024;
+
+        var openEnded = HttpRangeHelper.Parse("bytes=0-", hundredMb);
+        Assert.True(openEnded.IsPartial);
+        Assert.False(openEnded.IsUnsatisfiable);
+        Assert.Equal(0, openEnded.Start);
+        Assert.Equal(HttpRangeHelper.DefaultMaxOpenEndedChunkBytes - 1, openEnded.End);
+
+        var explicitRange = HttpRangeHelper.Parse("bytes=1000-2000", hundredMb);
+        Assert.True(explicitRange.IsPartial);
+        Assert.False(explicitRange.IsUnsatisfiable);
+        Assert.Equal(1000, explicitRange.Start);
+        Assert.Equal(2000, explicitRange.End);
+
+        var suffixRange = HttpRangeHelper.Parse("bytes=-512", hundredMb);
+        Assert.True(suffixRange.IsPartial);
+        Assert.False(suffixRange.IsUnsatisfiable);
+        Assert.Equal(hundredMb - 512, suffixRange.Start);
+        Assert.Equal(hundredMb - 1, suffixRange.End);
+
+        var unsatisfiable = HttpRangeHelper.Parse("bytes=999999999-", hundredMb);
+        Assert.True(unsatisfiable.IsPartial);
+        Assert.True(unsatisfiable.IsUnsatisfiable);
+
+        var full = HttpRangeHelper.Parse(null, hundredMb);
+        Assert.False(full.IsPartial);
+        Assert.False(full.IsUnsatisfiable);
+        Assert.Equal(0, full.Start);
+        Assert.Equal(hundredMb - 1, full.End);
+    }
 }

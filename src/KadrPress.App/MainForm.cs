@@ -471,7 +471,10 @@ public sealed class MainForm : Form
                 {
                     var itemId = root.TryGetProperty("itemId", out var idProp) ? idProp.GetString() : null;
                     var settings = DeserializeSettings(root.GetProperty("settings"));
-                    _userConfig.LastUsedSettings = settings.Clone();
+                    var savedCopy = settings.Clone();
+                    savedCopy.TrimStartSeconds = null;
+                    savedCopy.TrimEndSeconds = null;
+                    _userConfig.LastUsedSettings = savedCopy;
                     ScheduleConfigSave();
 
                     var item = _queue.FirstOrDefault(q => q.Id == itemId) ?? _queue.FirstOrDefault();
@@ -508,7 +511,21 @@ public sealed class MainForm : Form
                     if (targetIds.Count == 0)
                         targetIds = _queue.Select(q => q.Id).ToList();
 
-                    await StartCompressionQueueAsync(targetIds, settings);
+                    Dictionary<string, (double? Start, double? End)>? itemTrims = null;
+                    if (root.TryGetProperty("itemTrims", out var trimsEl) && trimsEl.ValueKind == JsonValueKind.Object)
+                    {
+                        itemTrims = new Dictionary<string, (double? Start, double? End)>(StringComparer.Ordinal);
+                        foreach (var prop in trimsEl.EnumerateObject())
+                        {
+                            double? start = prop.Value.TryGetProperty("start", out var stEl) && stEl.ValueKind == JsonValueKind.Number
+                                ? stEl.GetDouble() : null;
+                            double? end = prop.Value.TryGetProperty("end", out var enEl) && enEl.ValueKind == JsonValueKind.Number
+                                ? enEl.GetDouble() : null;
+                            itemTrims[prop.Name] = (start, end);
+                        }
+                    }
+
+                    await StartCompressionQueueAsync(targetIds, settings, itemTrims);
                     break;
                 }
 
@@ -529,6 +546,7 @@ public sealed class MainForm : Form
                         item.ResultMessage = res.Message;
                         item.FilePath = res.FinalPath;
                         item.FileName = Path.GetFileName(res.FinalPath);
+                        _mediaServer.RegisterFile(item.Id, res.FinalPath);
                         await SendEventAsync("queue:item-updated", ToQueueDto(item));
                     }
                     break;
@@ -670,8 +688,10 @@ public sealed class MainForm : Form
 
         if (added.Count == 0) return;
 
-        foreach (var item in added)
+        using var gate = new SemaphoreSlim(4);
+        await Task.WhenAll(added.Select(async item =>
         {
+            await gate.WaitAsync();
             try
             {
                 if (_locations.IsValid)
@@ -685,7 +705,11 @@ public sealed class MainForm : Form
                 item.Status = "error";
                 item.ErrorMessage = ex.Message;
             }
-        }
+            finally
+            {
+                gate.Release();
+            }
+        }));
 
         if (notifyUi)
         {
@@ -697,7 +721,10 @@ public sealed class MainForm : Form
         }
     }
 
-    private async Task StartCompressionQueueAsync(List<string> itemIds, CompressionSettings settings)
+    private async Task StartCompressionQueueAsync(
+        List<string> itemIds,
+        CompressionSettings settings,
+        Dictionary<string, (double? Start, double? End)>? itemTrims = null)
     {
         if (!_locations.IsValid)
         {
@@ -709,7 +736,12 @@ public sealed class MainForm : Form
         _encodeCts = new CancellationTokenSource();
         var ct = _encodeCts.Token;
 
-        _userConfig.LastUsedSettings = settings.Clone();
+        var savedCopy = settings.Clone();
+        savedCopy.TrimStartSeconds = null;
+        savedCopy.TrimEndSeconds = null;
+        _userConfig.LastUsedSettings = savedCopy;
+        _configDirty = false;
+        _configSaveTimer.Stop();
         _presetCatalog.SaveUserConfig(_userConfig);
 
         await SendEventAsync("compress:queue-started", new { itemIds });
@@ -721,6 +753,18 @@ public sealed class MainForm : Form
                 if (ct.IsCancellationRequested) break;
                 var item = _queue.FirstOrDefault(q => q.Id == id);
                 if (item?.Probe == null) continue;
+
+                var itemSettings = settings.Clone();
+                if (itemTrims != null && itemTrims.TryGetValue(item.Id, out var trim))
+                {
+                    itemSettings.TrimStartSeconds = trim.Start;
+                    itemSettings.TrimEndSeconds = trim.End;
+                }
+                else if (itemIds.Count > 1)
+                {
+                    itemSettings.TrimStartSeconds = null;
+                    itemSettings.TrimEndSeconds = null;
+                }
 
                 item.Status = "encoding";
                 item.ErrorMessage = null;
@@ -742,7 +786,7 @@ public sealed class MainForm : Form
 
                 var result = await _runner.RunAsync(
                     item.Probe,
-                    settings,
+                    itemSettings,
                     _caps,
                     _locations,
                     progress,
