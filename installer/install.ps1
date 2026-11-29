@@ -153,7 +153,11 @@ if ((Test-Path $makeAppx) -and (Test-Path $signTool)) {
 
     $trustedNow = (Test-Path "Cert:\LocalMachine\TrustedPeople\$($cert.Thumbprint)") -or (Test-Path "Cert:\LocalMachine\Root\$($cert.Thumbprint)")
     if ($trustedNow) {
-        Add-AppxPackage -Path $msixPath -ExternalLocation $InstallDir -ForceApplicationShutdown -ForceUpdateFromAnyVersion
+        $existingPkg = Get-AppxPackage -Name "KadrPress.ShellExtension" -ErrorAction SilentlyContinue
+        if ($existingPkg) {
+            $existingPkg | Remove-AppxPackage -ErrorAction SilentlyContinue
+        }
+        Add-AppxPackage -Path $msixPath -ExternalLocation $InstallDir -ForceApplicationShutdown
         $pkg = Get-AppxPackage -Name "KadrPress.ShellExtension" -ErrorAction SilentlyContinue
         if ($pkg) {
             Write-Host "✓ Главное меню Windows 11 (Sparse MSIX) успешно зарегистрировано: $($pkg.PackageFullName)" -ForegroundColor Green

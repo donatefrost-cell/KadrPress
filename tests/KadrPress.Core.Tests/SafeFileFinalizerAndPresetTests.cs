@@ -97,7 +97,7 @@ public class SafeFileFinalizerAndPresetTests : IDisposable
     }
 
     [Fact]
-    public void HardwareCapabilities_DetectGpuNameFast_And_CacheWorks()
+    public async Task HardwareCapabilities_DetectGpuNameFast_And_CacheWorks()
     {
         var gpu = HardwareCapabilities.DetectGpuNameFast();
         Assert.False(string.IsNullOrWhiteSpace(gpu));
@@ -105,8 +105,8 @@ public class SafeFileFinalizerAndPresetTests : IDisposable
         var loc = FfmpegLocator.Locate();
         if (loc.IsValid)
         {
-            var caps1 = HardwareCapabilities.DetectAsync(loc.FfmpegPath!, _tempDir).GetAwaiter().GetResult();
-            var caps2 = HardwareCapabilities.DetectAsync(loc.FfmpegPath!, _tempDir).GetAwaiter().GetResult();
+            var caps1 = await HardwareCapabilities.DetectAsync(loc.FfmpegPath!, _tempDir);
+            var caps2 = await HardwareCapabilities.DetectAsync(loc.FfmpegPath!, _tempDir);
             Assert.Equal(caps1.GpuDisplayName, caps2.GpuDisplayName);
             Assert.Equal(caps1.HasHevcNvenc, caps2.HasHevcNvenc);
             Assert.True(File.Exists(Path.Combine(_tempDir, "hw_cache.json")));
