@@ -133,22 +133,24 @@
             <div class="trim-top-row">
               <button id="btnPlayToggle" class="btn btn-sm btn-tonal m3-ripple-host" style="min-width:84px;">▶ Пуск</button>
               <div class="trim-track-wrap">
-                <div id="trimRail" class="trim-rail">
-                  <div id="trimSelection" class="trim-selection"></div>
-                  <div id="trimPlayhead" class="trim-playhead"></div>
-                  <div id="handleStart" class="trim-handle start" title="Начало фрагмента"></div>
-                  <div id="handleEnd" class="trim-handle end" title="Конец фрагмента"></div>
+                <div id="playbackRail" class="trim-rail">
+                  <div id="trimCutLeft" class="trim-cut trim-cut-left hidden"></div>
+                  <div id="trimCutRight" class="trim-cut trim-cut-right hidden"></div>
+                  <div id="playbackFill" class="playback-fill" style="width:0%;"></div>
+                  <div id="playbackThumb" class="playback-thumb" style="left:0%;" title="Перемотка видео"></div>
                 </div>
               </div>
-              <span id="timeReadout" class="mono" style="font-size:11.5px; min-width:98px; text-align:right;">00:00 / 00:00</span>
+              <span id="timeReadout" class="mono">00:00.0 / 00:00.0</span>
             </div>
 
             <div class="trim-inputs">
               <div class="trim-pair">
                 <span>Начало:</span>
                 <input id="inputTrimStart" class="input mono" type="text" value="00:00.0" />
-                <span>Конец:</span>
+                <button id="btnSetTrimStart" type="button" class="btn btn-sm btn-ghost m3-ripple-host" style="height:26px; padding:0 8px; font-size:11px;" title="Взять текущую позицию как начало">Отсюда</button>
+                <span style="margin-left:4px;">Конец:</span>
                 <input id="inputTrimEnd" class="input mono" type="text" value="00:00.0" />
+                <button id="btnSetTrimEnd" type="button" class="btn btn-sm btn-ghost m3-ripple-host" style="height:26px; padding:0 8px; font-size:11px;" title="Взять текущую позицию как конец">Досюда</button>
               </div>
               <button id="btnResetTrim" class="btn btn-sm btn-ghost m3-ripple-host">Сбросить</button>
             </div>

@@ -721,6 +721,7 @@
       badges.appendChild(hdr);
     }
 
+    state.currentTimeSec = 0;
     state.useThumbFallback = false;
     img.classList.add('hidden');
     if (item.mediaUrl) {
@@ -744,18 +745,27 @@
     const start = Math.max(0, Math.min(dur - 0.1, state.settings.trimStartSeconds ?? 0));
     const end = Math.max(start + 0.1, Math.min(dur, state.settings.trimEndSeconds ?? dur));
 
-    const startPct = (start / dur) * 100;
-    const endPct = (end / dur) * 100;
-    $('handleStart').style.left = `${startPct}%`;
-    $('handleEnd').style.left = `${endPct}%`;
-    $('trimSelection').style.left = `${startPct}%`;
-    $('trimSelection').style.width = `${Math.max(0.5, endPct - startPct)}%`;
+    const video = $('previewVideo');
+    const cur = (video && Number.isFinite(video.currentTime) && !video.classList.contains('hidden'))
+      ? video.currentTime
+      : (state.currentTimeSec || 0);
+    const clampedCur = Math.max(0, Math.min(dur, cur));
+    state.currentTimeSec = clampedCur;
+
+    const pct = (clampedCur / dur) * 100;
+    $('playbackFill').style.width = `${pct}%`;
+    $('playbackThumb').style.left = `${pct}%`;
+
+    const hasTrimStart = state.settings.trimStartSeconds != null && start > 0.05;
+    const hasTrimEnd = state.settings.trimEndSeconds != null && end < dur - 0.05;
+    $('trimCutLeft').classList.toggle('hidden', !hasTrimStart);
+    $('trimCutLeft').style.width = `${(start / dur) * 100}%`;
+    $('trimCutRight').classList.toggle('hidden', !hasTrimEnd);
+    $('trimCutRight').style.width = `${Math.max(0, ((dur - end) / dur) * 100)}%`;
 
     $('inputTrimStart').value = formatTime(start);
     $('inputTrimEnd').value = formatTime(end);
-    const cur = $('previewVideo').currentTime || start;
-    $('trimPlayhead').style.left = `${Math.max(0, Math.min(100, (cur / dur) * 100))}%`;
-    $('timeReadout').textContent = `${formatTime(cur)} / ${formatTime(dur)}`;
+    $('timeReadout').textContent = `${formatTime(clampedCur)} / ${formatTime(dur)}`;
   }
 
   function renderGaugePanel() {
@@ -1087,60 +1097,58 @@
     function seekMonitor(sec) {
       const item = getSelectedItem();
       if (!item) return;
+      const dur = Math.max(0.1, item?.probe?.durationSeconds || 10);
+      const clamped = Math.max(0, Math.min(dur, sec));
+      state.currentTimeSec = clamped;
       if (!state.useThumbFallback && item.mediaUrl) {
-        video.currentTime = sec;
+        video.currentTime = clamped;
       } else if (item.thumbBaseUrl) {
-        img.src = `${item.thumbBaseUrl}&t=${sec.toFixed(2)}`;
+        img.src = `${item.thumbBaseUrl}&t=${clamped.toFixed(2)}`;
       }
+      updateTrimUi();
     }
 
-    function wireTrimHandle(el, isStart) {
-      el.addEventListener('mousedown', (e) => {
-        e.stopPropagation();
-        const rail = $('trimRail');
-        const onMove = (me) => {
-          const item = getSelectedItem();
-          const dur = Math.max(0.1, item?.probe?.durationSeconds || 10);
-          const rect = rail.getBoundingClientRect();
-          const frac = Math.max(0, Math.min(1, (me.clientX - rect.left) / rect.width));
-          const sec = Math.round(frac * dur * 10) / 10;
-          if (isStart) {
-            const end = state.settings.trimEndSeconds ?? dur;
-            state.settings.trimStartSeconds = Math.min(sec, Math.max(0, end - 0.5));
-          } else {
-            const start = state.settings.trimStartSeconds ?? 0;
-            state.settings.trimEndSeconds = Math.max(sec, Math.min(dur, start + 0.5));
-          }
-          updateTrimUi();
-          seekMonitor(sec);
-          requestEstimate();
-        };
-        const onUp = () => {
-          window.removeEventListener('mousemove', onMove);
-          window.removeEventListener('mouseup', onUp);
-        };
-        window.addEventListener('mousemove', onMove);
-        window.addEventListener('mouseup', onUp);
-      });
-    }
-    wireTrimHandle($('handleStart'), true);
-    wireTrimHandle($('handleEnd'), false);
-
-    $('trimRail').addEventListener('mousedown', (e) => {
-      if (e.target.classList.contains('trim-handle')) return;
+    function scrubFromClientX(clientX) {
       const item = getSelectedItem();
       const dur = Math.max(0.1, item?.probe?.durationSeconds || 10);
-      const rect = $('trimRail').getBoundingClientRect();
-      const sec = Math.max(0, Math.min(dur, ((e.clientX - rect.left) / rect.width) * dur));
-      seekMonitor(sec);
-      updateTrimUi();
+      const rect = $('playbackRail').getBoundingClientRect();
+      const frac = Math.max(0, Math.min(1, (clientX - rect.left) / Math.max(1, rect.width)));
+      seekMonitor(Math.round(frac * dur * 10) / 10);
+    }
+
+    $('playbackRail').addEventListener('mousedown', (e) => {
+      scrubFromClientX(e.clientX);
+      const onMove = (me) => scrubFromClientX(me.clientX);
+      const onUp = () => {
+        window.removeEventListener('mousemove', onMove);
+        window.removeEventListener('mouseup', onUp);
+      };
+      window.addEventListener('mousemove', onMove);
+      window.addEventListener('mouseup', onUp);
     });
+
+    $('btnSetTrimStart').onclick = () => {
+      const item = getSelectedItem();
+      const dur = Math.max(0.1, item?.probe?.durationSeconds || 10);
+      const end = state.settings.trimEndSeconds ?? dur;
+      state.settings.trimStartSeconds = Math.min(state.currentTimeSec || 0, Math.max(0, end - 0.5));
+      updateTrimUi();
+      requestEstimate();
+    };
+
+    $('btnSetTrimEnd').onclick = () => {
+      const item = getSelectedItem();
+      const dur = Math.max(0.1, item?.probe?.durationSeconds || 10);
+      const start = state.settings.trimStartSeconds ?? 0;
+      state.settings.trimEndSeconds = Math.max(state.currentTimeSec || dur, Math.min(dur, start + 0.5));
+      updateTrimUi();
+      requestEstimate();
+    };
 
     $('inputTrimStart').onchange = () => {
       const val = parseTime($('inputTrimStart').value);
       if (val != null) {
         state.settings.trimStartSeconds = val;
-        updateTrimUi();
         seekMonitor(val);
         requestEstimate();
       }
@@ -1149,7 +1157,6 @@
       const val = parseTime($('inputTrimEnd').value);
       if (val != null) {
         state.settings.trimEndSeconds = val;
-        updateTrimUi();
         seekMonitor(val);
         requestEstimate();
       }
@@ -1432,6 +1439,11 @@
     if (demoTab) {
       const btn = document.querySelector(`.tab-btn[data-tab="${demoTab}"]`);
       if (btn) btn.click();
+    }
+    const demoPos = Number(qp.get('pos'));
+    if (Number.isFinite(demoPos) && demoPos > 0) {
+      state.currentTimeSec = demoPos;
+      updateTrimUi();
     }
   }
 })();

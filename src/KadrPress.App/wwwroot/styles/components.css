@@ -234,54 +234,59 @@
 .trim-rail {
   position: relative;
   width: 100%;
-  height: 8px;
+  height: 10px;
   border-radius: var(--md-shape-full);
   background: var(--md-sys-color-surface-container-highest);
   cursor: pointer;
 }
 
-.trim-selection {
+.playback-fill {
   position: absolute;
+  left: 0;
   top: 0;
   bottom: 0;
+  border-radius: var(--md-shape-full);
   background: var(--md-sys-color-primary);
-  opacity: 0.72;
-  border-radius: var(--md-shape-full);
-  z-index: 1;
-}
-
-.trim-playhead {
-  position: absolute;
-  top: -5px;
-  width: 3px;
-  height: 18px;
-  transform: translateX(-50%);
-  background: var(--md-sys-color-on-surface);
-  border-radius: var(--md-shape-full);
+  z-index: 2;
   pointer-events: none;
-  z-index: 3;
 }
 
-.trim-handle {
+.playback-thumb {
   position: absolute;
   top: 50%;
-  width: 10px;
-  height: 22px;
+  width: 8px;
+  height: 24px;
   transform: translate(-50%, -50%);
   border-radius: var(--md-shape-full);
   background: var(--md-sys-color-primary);
-  box-shadow: 0 0 0 2.5px var(--md-sys-color-surface-container);
+  box-shadow: 0 0 0 3px var(--md-sys-color-surface-container);
   cursor: ew-resize;
   z-index: 4;
   transition: transform 120ms ease;
 }
 
-.trim-handle:hover {
+.playback-thumb:hover {
   transform: translate(-50%, -50%) scale(1.12);
 }
 
-.trim-handle.end {
+.trim-cut {
+  position: absolute;
+  top: 0;
+  bottom: 0;
   background: var(--md-sys-color-tertiary);
+  opacity: 0.35;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.trim-cut-left {
+  left: 0;
+  border-radius: var(--md-shape-full) 0 0 var(--md-shape-full);
+}
+
+.trim-cut-right {
+  right: 0;
+  border-radius: 0 var(--md-shape-full) var(--md-shape-full) 0;
 }
 
 #timeReadout {
