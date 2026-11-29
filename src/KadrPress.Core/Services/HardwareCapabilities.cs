@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Text.Json;
 
 namespace KadrPress.Core.Services;
 
@@ -19,6 +21,14 @@ public sealed class HardwareCapabilities
     public bool HasAnyNvenc => HasH264Nvenc || HasHevcNvenc || HasAv1Nvenc;
     public bool HasAnyGpu => HasAnyNvenc || HasH264Qsv || HasHevcQsv || HasAv1Qsv || HasH264Amf || HasHevcAmf || HasAv1Amf;
 
+    private sealed class HardwareCacheEntry
+    {
+        public string FfmpegPath { get; set; } = "";
+        public long FfmpegLastWriteUtcTicks { get; set; }
+        public string GpuDisplayName { get; set; } = "";
+        public HardwareCapabilities Capabilities { get; set; } = new();
+    }
+
     public static HardwareCapabilities ParseEncodersOutput(string encodersText, string gpuDisplayName = "GPU", string ffmpegVersion = "")
     {
         bool Has(string name) => encodersText.Contains(name, StringComparison.OrdinalIgnoreCase);
@@ -38,23 +48,37 @@ public sealed class HardwareCapabilities
         };
     }
 
-    public static async Task<HardwareCapabilities> DetectAsync(string ffmpegPath, CancellationToken ct = default)
+    public static async Task<HardwareCapabilities> DetectAsync(
+        string ffmpegPath,
+        string? cacheDirectory = null,
+        CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(ffmpegPath) || !File.Exists(ffmpegPath))
             return new HardwareCapabilities { GpuDisplayName = "FFmpeg не найден" };
 
-        var encodersOutput = await RunQuickOutputAsync(ffmpegPath, "-hide_banner -encoders", ct);
-        var versionOutput = await RunQuickOutputAsync(ffmpegPath, "-version", ct);
-        var firstLine = versionOutput.Split('\n', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault()?.Trim() ?? "";
-        var gpuName = await DetectGpuNameAsync(ct);
+        var gpuName = DetectGpuNameFast();
+        long mtimeTicks = 0;
+        try { mtimeTicks = File.GetLastWriteTimeUtc(ffmpegPath).Ticks; } catch { }
 
-        // Verify NVENC actually has an NVIDIA GPU present (ffmpeg always lists *_nvenc encoders compiled in)
+        var cachePath = GetCacheFilePath(cacheDirectory);
+        var cached = TryLoadCache(cachePath, ffmpegPath, mtimeTicks, gpuName);
+        if (cached != null)
+            return cached;
+
+        var encodersTask = RunQuickOutputAsync(ffmpegPath, "-hide_banner -encoders", ct);
+        var versionTask = RunQuickOutputAsync(ffmpegPath, "-version", ct);
+        await Task.WhenAll(encodersTask, versionTask);
+
+        var encodersOutput = encodersTask.Result;
+        var versionOutput = versionTask.Result;
+        var firstLine = versionOutput.Split('\n', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault()?.Trim() ?? "";
+
         var hasNvidia = gpuName.Contains("NVIDIA", StringComparison.OrdinalIgnoreCase);
         var caps = ParseEncodersOutput(encodersOutput, gpuName, firstLine);
 
         if (!hasNvidia)
         {
-            return new HardwareCapabilities
+            caps = new HardwareCapabilities
             {
                 HasH264Nvenc = false,
                 HasHevcNvenc = false,
@@ -70,41 +94,87 @@ public sealed class HardwareCapabilities
             };
         }
 
+        TrySaveCache(cachePath, ffmpegPath, mtimeTicks, gpuName, caps);
         return caps;
     }
 
-    private static async Task<string> DetectGpuNameAsync(CancellationToken ct)
+    public static string DetectGpuNameFast()
     {
         try
         {
-            var psi = new ProcessStartInfo
+            var names = new List<string>();
+            var dd = new DISPLAY_DEVICE { cb = Marshal.SizeOf<DISPLAY_DEVICE>() };
+            for (uint i = 0; EnumDisplayDevices(null, i, ref dd, 0); i++)
             {
-                FileName = "powershell",
-                Arguments = "-NoProfile -Command \"(Get-CimInstance Win32_VideoController | Select-Object -ExpandProperty Name) -join '|'\"",
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                UseShellExecute = false,
-                CreateNoWindow = true
-            };
-            using var proc = Process.Start(psi);
-            if (proc != null)
-            {
-                var text = await proc.StandardOutput.ReadToEndAsync(ct);
-                await proc.WaitForExitAsync(ct);
-                var names = text.Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-                var nvidia = names.FirstOrDefault(n => n.Contains("NVIDIA", StringComparison.OrdinalIgnoreCase));
-                if (!string.IsNullOrWhiteSpace(nvidia)) return nvidia;
-                var amd = names.FirstOrDefault(n => n.Contains("AMD", StringComparison.OrdinalIgnoreCase) || n.Contains("Radeon", StringComparison.OrdinalIgnoreCase));
-                if (!string.IsNullOrWhiteSpace(amd)) return amd;
-                if (names.Length > 0) return names[0];
+                if (!string.IsNullOrWhiteSpace(dd.DeviceString))
+                    names.Add(dd.DeviceString.Trim());
+                dd.cb = Marshal.SizeOf<DISPLAY_DEVICE>();
             }
+
+            var nvidia = names.FirstOrDefault(n => n.Contains("NVIDIA", StringComparison.OrdinalIgnoreCase));
+            if (!string.IsNullOrWhiteSpace(nvidia)) return nvidia;
+
+            var amd = names.FirstOrDefault(n => n.Contains("AMD", StringComparison.OrdinalIgnoreCase) || n.Contains("Radeon", StringComparison.OrdinalIgnoreCase));
+            if (!string.IsNullOrWhiteSpace(amd)) return amd;
+
+            var intel = names.FirstOrDefault(n => n.Contains("Intel", StringComparison.OrdinalIgnoreCase));
+            if (!string.IsNullOrWhiteSpace(intel)) return intel;
+
+            if (names.Count > 0) return names[0];
         }
         catch
         {
-            // Fallback silently to CPU label
+            // Fallback silently
         }
 
         return "CPU";
+    }
+
+    private static string GetCacheFilePath(string? cacheDirectory)
+    {
+        var dir = string.IsNullOrWhiteSpace(cacheDirectory)
+            ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "KadrPress")
+            : cacheDirectory;
+        return Path.Combine(dir, "hw_cache.json");
+    }
+
+    private static HardwareCapabilities? TryLoadCache(string cachePath, string ffmpegPath, long mtimeTicks, string gpuName)
+    {
+        try
+        {
+            if (!File.Exists(cachePath)) return null;
+            var entry = JsonSerializer.Deserialize<HardwareCacheEntry>(File.ReadAllText(cachePath));
+            if (entry == null) return null;
+            if (!string.Equals(entry.FfmpegPath, ffmpegPath, StringComparison.OrdinalIgnoreCase)) return null;
+            if (entry.FfmpegLastWriteUtcTicks != mtimeTicks) return null;
+            if (!string.Equals(entry.GpuDisplayName, gpuName, StringComparison.OrdinalIgnoreCase)) return null;
+            return entry.Capabilities;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static void TrySaveCache(string cachePath, string ffmpegPath, long mtimeTicks, string gpuName, HardwareCapabilities caps)
+    {
+        try
+        {
+            var dir = Path.GetDirectoryName(cachePath);
+            if (!string.IsNullOrWhiteSpace(dir)) Directory.CreateDirectory(dir);
+            var entry = new HardwareCacheEntry
+            {
+                FfmpegPath = ffmpegPath,
+                FfmpegLastWriteUtcTicks = mtimeTicks,
+                GpuDisplayName = gpuName,
+                Capabilities = caps
+            };
+            File.WriteAllText(cachePath, JsonSerializer.Serialize(entry));
+        }
+        catch
+        {
+            // Cache write is optional
+        }
     }
 
     private static async Task<string> RunQuickOutputAsync(string exe, string args, CancellationToken ct)
@@ -131,4 +201,22 @@ public sealed class HardwareCapabilities
             return "";
         }
     }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct DISPLAY_DEVICE
+    {
+        public int cb;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)]
+        public string DeviceName;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)]
+        public string DeviceString;
+        public int StateFlags;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)]
+        public string DeviceID;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)]
+        public string DeviceKey;
+    }
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern bool EnumDisplayDevices(string? lpDevice, uint iDevNum, ref DISPLAY_DEVICE lpDisplayDevice, uint dwFlags);
 }

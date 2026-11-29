@@ -15,7 +15,7 @@ public sealed class MainForm : Form
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) }
+        Converters = { new JsonStringEnumConverter() }
     };
 
     private readonly LaunchPayload _initialLaunch;
@@ -26,15 +26,20 @@ public sealed class MainForm : Form
     private readonly SafeFileFinalizer _finalizer;
     private readonly CompressionRunner _runner;
     private readonly WindowsIntegrationService _integration = new();
+    private readonly System.Windows.Forms.Timer _configSaveTimer;
+    private readonly System.Windows.Forms.Timer _revealFailsafeTimer;
 
     private readonly List<QueueItemState> _queue = new();
     private AppUserConfig _userConfig;
     private FfmpegLocations _locations;
     private HardwareCapabilities _caps = new();
+    private Task? _preloadTask;
     private CancellationTokenSource? _encodeCts;
     private bool _webReady;
     private bool _isEncoding;
     private bool _integrationBusy;
+    private bool _configDirty;
+    private bool _revealed;
 
     public MainForm(LaunchPayload initialLaunch)
     {
@@ -54,6 +59,13 @@ public sealed class MainForm : Form
         FormBorderStyle = FormBorderStyle.None;
         BackColor = Color.FromArgb(22, 25, 32);
         DoubleBuffered = true;
+        Opacity = 0;
+
+        _configSaveTimer = new System.Windows.Forms.Timer { Interval = 500 };
+        _configSaveTimer.Tick += (_, _) => FlushPendingConfigSave();
+
+        _revealFailsafeTimer = new System.Windows.Forms.Timer { Interval = 950 };
+        _revealFailsafeTimer.Tick += (_, _) => RevealWindowOnce();
 
         var icoPath = Path.Combine(AppContext.BaseDirectory, "KadrPress.ico");
         if (File.Exists(icoPath))
@@ -83,6 +95,21 @@ public sealed class MainForm : Form
     {
         try
         {
+            _revealFailsafeTimer.Start();
+
+            // Preload GPU caps + initial file probe in parallel with WebView2 initialization
+            _preloadTask = Task.Run(async () =>
+            {
+                var capsTask = _locations.IsValid
+                    ? HardwareCapabilities.DetectAsync(_locations.FfmpegPath!)
+                    : Task.FromResult(new HardwareCapabilities { GpuDisplayName = "FFmpeg не найден" });
+                var filesTask = _initialLaunch.Files.Count > 0
+                    ? ProbeFilesOnlyAsync(_initialLaunch.Files)
+                    : Task.CompletedTask;
+                await Task.WhenAll(capsTask, filesTask);
+                _caps = capsTask.Result;
+            });
+
             var udf = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                 "KadrPress", "WebView2Data");
@@ -113,10 +140,14 @@ public sealed class MainForm : Form
                 }
             };
 
-            core.Navigate("https://kadrpress.local/index.html");
+            var accent = WindowsIntegrationService.GetWindowsAccentColorHex().TrimStart('#');
+            var hasFiles = _initialLaunch.Files.Count > 0 ? "1" : "0";
+            var initialUrl = $"https://kadrpress.local/index.html?hasFiles={hasFiles}&theme={Uri.EscapeDataString(_userConfig.ThemeMode)}&seed={Uri.EscapeDataString(_userConfig.ThemeSeed)}&accent={Uri.EscapeDataString(accent)}";
+            core.Navigate(initialUrl);
         }
         catch (Exception ex)
         {
+            RevealWindowOnce();
             MessageBox.Show(
                 $"Не удалось инициализировать интерфейс WebView2:\n{ex.Message}",
                 "КадрПресс — Ошибка запуска",
@@ -125,18 +156,87 @@ public sealed class MainForm : Form
         }
     }
 
+    private async Task ProbeFilesOnlyAsync(IEnumerable<string> rawPaths)
+    {
+        var items = new List<QueueItemState>();
+        foreach (var raw in rawPaths)
+        {
+            if (string.IsNullOrWhiteSpace(raw) || !File.Exists(raw)) continue;
+            var full = Path.GetFullPath(raw);
+            if (items.Any(q => string.Equals(q.FilePath, full, StringComparison.OrdinalIgnoreCase)))
+                continue;
+            var id = Guid.NewGuid().ToString("N")[..12];
+            var item = new QueueItemState
+            {
+                Id = id,
+                FilePath = full,
+                FileName = Path.GetFileName(full),
+                Status = "probing"
+            };
+            _mediaServer.RegisterFile(id, full);
+            items.Add(item);
+        }
+
+        await Task.WhenAll(items.Select(async item =>
+        {
+            try
+            {
+                item.Probe = _locations.IsValid
+                    ? await _ffprobe.ProbeAsync(_locations.FfprobePath!, item.FilePath)
+                    : FallbackProbe(item.FilePath);
+                item.Status = "ready";
+            }
+            catch (Exception ex)
+            {
+                item.Status = "error";
+                item.ErrorMessage = ex.Message;
+            }
+        }));
+
+        lock (_queue)
+        {
+            _queue.AddRange(items);
+        }
+    }
+
+    private void RevealWindowOnce()
+    {
+        if (_revealed || IsDisposed) return;
+        _revealed = true;
+        _revealFailsafeTimer.Stop();
+        Opacity = 1;
+    }
+
+    private void ScheduleConfigSave()
+    {
+        _configDirty = true;
+        _configSaveTimer.Stop();
+        _configSaveTimer.Start();
+    }
+
+    private void FlushPendingConfigSave()
+    {
+        _configSaveTimer.Stop();
+        if (!_configDirty) return;
+        _configDirty = false;
+        _presetCatalog.SaveUserConfig(_userConfig);
+    }
+
     private async Task InitializeAppAsync()
     {
         var defaultDedicatedFolder = FfmpegCommandBuilder.GetDefaultDedicatedFolder();
-        try { Directory.CreateDirectory(defaultDedicatedFolder); } catch { }
-
-        if (_locations.IsValid)
-            _caps = await HardwareCapabilities.DetectAsync(_locations.FfmpegPath!);
-
-        if (_initialLaunch.Files.Count > 0)
-            await AddFilesInternalAsync(_initialLaunch.Files, notifyUi: false);
+        if (_preloadTask != null)
+            await _preloadTask;
 
         var integrationStatus = await _integration.GetIntegrationStatusAsync();
+
+        List<object> queueSnapshot;
+        bool hasQueue;
+        lock (_queue)
+        {
+            queueSnapshot = _queue.Select(ToQueueDto).ToList();
+            hasQueue = _queue.Count > 0;
+        }
 
         await SendEventAsync("app:state", new
         {
@@ -154,11 +254,11 @@ public sealed class MainForm : Form
             windowsAccentHex = WindowsIntegrationService.GetWindowsAccentColorHex(),
             themeSeed = _userConfig.ThemeSeed,
             themeMode = _userConfig.ThemeMode,
-            queue = _queue.Select(ToQueueDto).ToList(),
+            queue = queueSnapshot,
             quickPreset = _initialLaunch.QuickPreset
         });
 
-        if (!string.IsNullOrWhiteSpace(_initialLaunch.QuickPreset) && _queue.Count > 0)
+        if (!string.IsNullOrWhiteSpace(_initialLaunch.QuickPreset) && hasQueue)
         {
             var preset = PresetCatalog.FindBuiltIn(_initialLaunch.QuickPreset)
                          ?? _presetCatalog.GetAllPresets().FirstOrDefault(p => p.Id == _initialLaunch.QuickPreset);
@@ -293,6 +393,10 @@ public sealed class MainForm : Form
                     }
                     break;
 
+                case "ui:rendered":
+                    RevealWindowOnce();
+                    break;
+
                 case "folder:pick":
                 {
                     var currentPath = root.TryGetProperty("currentPath", out var cp) ? cp.GetString() : null;
@@ -306,7 +410,36 @@ public sealed class MainForm : Form
                     }
                     if (dlg.ShowDialog(this) == DialogResult.OK)
                     {
+                        _userConfig.LastUsedSettings.OutputAction = OutputAction.SaveCopy;
+                        _userConfig.LastUsedSettings.OutputFolderMode = OutputFolderMode.CustomFolder;
+                        _userConfig.LastUsedSettings.CustomOutputFolder = dlg.SelectedPath;
+                        _configDirty = false;
+                        _presetCatalog.SaveUserConfig(_userConfig);
                         await SendEventAsync("folder:picked", new { path = dlg.SelectedPath });
+                    }
+                    break;
+                }
+
+                case "folder:reset-default":
+                {
+                    var defDir = FfmpegCommandBuilder.GetDefaultDedicatedFolder();
+                    try { Directory.CreateDirectory(defDir); } catch { }
+                    _userConfig.LastUsedSettings.OutputFolderMode = OutputFolderMode.DedicatedFolder;
+                    _userConfig.LastUsedSettings.CustomOutputFolder = "";
+                    _configDirty = false;
+                    _presetCatalog.SaveUserConfig(_userConfig);
+                    await SendEventAsync("folder:reset", new { path = defDir });
+                    break;
+                }
+
+                case "folder:set-mode":
+                {
+                    var modeStr = root.TryGetProperty("mode", out var mProp) ? mProp.GetString() : null;
+                    if (Enum.TryParse<OutputFolderMode>(modeStr, ignoreCase: true, out var parsedMode))
+                    {
+                        _userConfig.LastUsedSettings.OutputFolderMode = parsedMode;
+                        _configDirty = false;
+                        _presetCatalog.SaveUserConfig(_userConfig);
                     }
                     break;
                 }
@@ -317,6 +450,7 @@ public sealed class MainForm : Form
                         _userConfig.ThemeSeed = ts;
                     if (root.TryGetProperty("themeMode", out var tmProp) && tmProp.GetString() is { Length: > 0 } tm)
                         _userConfig.ThemeMode = tm;
+                    _configDirty = false;
                     _presetCatalog.SaveUserConfig(_userConfig);
 
                     bool isDark = _userConfig.ThemeMode != "light";
@@ -339,7 +473,7 @@ public sealed class MainForm : Form
                     var itemId = root.TryGetProperty("itemId", out var idProp) ? idProp.GetString() : null;
                     var settings = DeserializeSettings(root.GetProperty("settings"));
                     _userConfig.LastUsedSettings = settings.Clone();
-                    _presetCatalog.SaveUserConfig(_userConfig);
+                    ScheduleConfigSave();
 
                     var item = _queue.FirstOrDefault(q => q.Id == itemId) ?? _queue.FirstOrDefault();
                     if (item?.Probe != null)
@@ -698,6 +832,9 @@ public sealed class MainForm : Form
 
     private void MainForm_FormClosing(object? sender, FormClosingEventArgs e)
     {
+        FlushPendingConfigSave();
+        _configSaveTimer.Dispose();
+        _revealFailsafeTimer.Dispose();
         _encodeCts?.Cancel();
         _mediaServer.Dispose();
     }

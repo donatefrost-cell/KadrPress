@@ -96,7 +96,7 @@ public sealed class WindowsIntegrationService
         return "#4F8BFF";
     }
 
-    public async Task<IntegrationStatus> GetIntegrationStatusAsync()
+    public Task<IntegrationStatus> GetIntegrationStatusAsync()
     {
         bool classicInstalled = false;
         try
@@ -109,21 +109,12 @@ public sealed class WindowsIntegrationService
         bool modernInstalled = false;
         try
         {
-            var psi = new ProcessStartInfo
+            using var packagesKey = Registry.CurrentUser.OpenSubKey(
+                @"Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\Repository\Packages");
+            if (packagesKey != null)
             {
-                FileName = "powershell",
-                Arguments = "-NoProfile -Command \"if (Get-AppxPackage -Name 'KadrPress.ShellExtension' -ErrorAction SilentlyContinue) { 'INSTALLED' }\"",
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                UseShellExecute = false,
-                CreateNoWindow = true
-            };
-            using var proc = Process.Start(psi);
-            if (proc != null)
-            {
-                var outText = await proc.StandardOutput.ReadToEndAsync();
-                await proc.WaitForExitAsync();
-                modernInstalled = outText.Contains("INSTALLED", StringComparison.OrdinalIgnoreCase);
+                modernInstalled = packagesKey.GetSubKeyNames()
+                    .Any(n => n.StartsWith("KadrPress.ShellExtension_", StringComparison.OrdinalIgnoreCase));
             }
         }
         catch { }
@@ -132,7 +123,7 @@ public sealed class WindowsIntegrationService
         var currentDir = AppContext.BaseDirectory.TrimEnd('\\', '/');
         bool isInstalled = string.Equals(currentDir, expectedDir, StringComparison.OrdinalIgnoreCase);
 
-        return new IntegrationStatus(modernInstalled, classicInstalled, expectedDir, isInstalled);
+        return Task.FromResult(new IntegrationStatus(modernInstalled, classicInstalled, expectedDir, isInstalled));
     }
 
     public async Task<(bool Success, string Output)> RunInstallerScriptAsync(bool uninstall)

@@ -7,18 +7,32 @@
   <link rel="stylesheet" href="styles/tokens.css" />
   <link rel="stylesheet" href="styles/layout.css" />
   <link rel="stylesheet" href="styles/components.css" />
+  <script src="js/theme-m3.js"></script>
 </head>
 <body>
+  <script>
+    (function () {
+      var qp = new URLSearchParams(window.location.search);
+      var mode = qp.get('theme');
+      var seed = qp.get('seed');
+      var accent = qp.get('accent');
+      if (mode || seed || accent) {
+        window.KadrThemeM3.applyTheme(seed || 'system', mode || 'dark', accent ? ('#' + accent.replace('#', '')) : null);
+      }
+      window.__kadrHasInitialFiles = qp.get('hasFiles') === '1';
+    })();
+  </script>
   <div id="appShell" class="app-shell">
     <!-- Material You Top App Bar -->
     <header class="titlebar">
       <div id="titlebarDrag" class="titlebar-drag">
         <div class="brand-mark">
-          <div class="brand-badge">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <path d="M5 8.5L9.5 12L5 15.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
-              <path d="M19 8.5L14.5 12L19 15.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
-              <rect x="11" y="6.5" width="2" height="11" rx="1" fill="currentColor"/>
+          <div class="brand-badge" style="background:linear-gradient(135deg,#4869FF,#A84AE8); color:#fff; position:relative;">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M8.2 7.2L15.4 11.4C15.9 11.7 15.9 12.3 15.4 12.6L8.2 16.8C7.7 17.1 7 16.7 7 16.1V7.9C7 7.3 7.7 6.9 8.2 7.2Z" fill="#FFFFFF"/>
+              <circle cx="17.8" cy="17.8" r="5" fill="#1C1642"/>
+              <circle cx="17.8" cy="17.8" r="4.1" fill="#3BE0A8"/>
+              <path d="M17.8 15.6V19M17.8 19L16.2 17.4M17.8 19L19.4 17.4" stroke="#141238" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
             </svg>
           </div>
           <span>КадрПресс</span>
@@ -77,22 +91,32 @@
     <!-- Empty Dropzone -->
     <main id="emptyStage" class="empty-stage">
       <div id="emptyDropzone" class="dropzone-card">
-        <div class="empty-hero-icon">
-          <svg width="34" height="34" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            <path d="M17 10.5V7c0-.55-.45-1-1-1H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-3.5l4 4v-11l-4 4z"/>
+        <div class="empty-hero-icon" style="background:linear-gradient(135deg,#4869FF,#A84AE8); color:#fff;">
+          <svg width="38" height="38" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M8.2 7.2L15.4 11.4C15.9 11.7 15.9 12.3 15.4 12.6L8.2 16.8C7.7 17.1 7 16.7 7 16.1V7.9C7 7.3 7.7 6.9 8.2 7.2Z" fill="#FFFFFF"/>
+            <circle cx="17.8" cy="17.8" r="5" fill="#1C1642"/>
+            <circle cx="17.8" cy="17.8" r="4.1" fill="#3BE0A8"/>
+            <path d="M17.8 15.6V19M17.8 19L16.2 17.4M17.8 19L19.4 17.4" stroke="#141238" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
           </svg>
         </div>
         <h2 style="margin:0; font-family:var(--font-display); font-size:20px; font-weight:650; letter-spacing:-0.02em;">Перетащите видео или выберите файлы</h2>
-        <p style="margin:0; color:var(--md-sys-color-on-surface-variant); max-width:440px;">
-          Копии по умолчанию автоматически сохраняются в папку <span id="emptyDefaultDirLabel" class="mono">Видео\КадрПресс</span> — её можно сменить в один клик.
+        <p style="margin:0; color:var(--md-sys-color-on-surface-variant); max-width:460px;">
+          Сжатые копии по умолчанию сохраняются в <span id="emptyDefaultDirLabel" class="mono">Видео\КадрПресс</span>.
         </p>
-        <div style="display:flex; gap:10px; margin-top:4px;">
+        <div style="display:flex; flex-wrap:wrap; justify-content:center; gap:8px; margin-top:4px;">
           <button id="btnEmptyPick" class="btn btn-primary m3-ripple-host">Выбрать видео…</button>
-          <button id="btnEmptySettings" class="btn btn-tonal m3-ripple-host">Меню Проводника</button>
+          <button id="btnEmptyChangeFolder" class="btn btn-tonal m3-ripple-host">Папка сохранения…</button>
+          <button id="btnEmptySettings" class="btn m3-ripple-host">Меню Проводника</button>
         </div>
         <span class="mono" style="font-size:11px; color:var(--md-sys-color-on-surface-variant);">MP4 · MKV · MOV · AVI · WebM · WMV · FLV · M4V · TS</span>
       </div>
     </main>
+    <script>
+      if (window.__kadrHasInitialFiles) {
+        document.getElementById('emptyStage').classList.add('hidden');
+        document.getElementById('workspace').classList.remove('hidden');
+      }
+    </script>
 
     <!-- Main 2-Column Material You Studio -->
     <main id="workspace" class="workspace hidden">
@@ -576,6 +600,16 @@
           <pre id="integrationLogBox" class="cmd-drawer mono hidden" style="max-height:130px;"></pre>
 
           <div class="folder-card">
+            <div style="font-weight:650;">Папка для сжатых копий по умолчанию</div>
+            <div id="settingsDefaultFolderPath" class="mono" style="font-size:11.5px; color:var(--md-sys-color-primary); word-break:break-all;"></div>
+            <div style="display:flex; flex-wrap:wrap; gap:6px;">
+              <button id="btnSettingsPickFolder" type="button" class="btn btn-sm btn-tonal m3-ripple-host">Выбрать свою папку…</button>
+              <button id="btnSettingsResetFolder" type="button" class="btn btn-sm m3-ripple-host">Сбросить на Видео\КадрПресс</button>
+              <button id="btnSettingsOpenFolder" type="button" class="btn btn-sm btn-ghost m3-ripple-host">Открыть</button>
+            </div>
+          </div>
+
+          <div class="folder-card">
             <div style="font-weight:650;">FFmpeg и видеокарта</div>
             <div id="statusFfmpegPath" class="mono" style="font-size:11.5px; word-break:break-all;"></div>
             <div id="statusGpuName" class="mono" style="font-size:11.5px; color:var(--md-sys-color-tertiary);"></div>
@@ -615,7 +649,6 @@
     <div id="toastStack" class="toast-stack"></div>
   </div>
 
-  <script src="js/theme-m3.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

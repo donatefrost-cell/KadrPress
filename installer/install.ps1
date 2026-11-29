@@ -166,3 +166,16 @@ if ((Test-Path $makeAppx) -and (Test-Path $signTool)) {
 }
 
 Write-Host "Установка КадрПресс в $InstallDir завершена!" -ForegroundColor Green
+
+# Notify Windows Shell so updated KadrPress.ico appears immediately in Explorer & Start Menu
+try {
+    Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+public static class KadrShellRefresh {
+    [DllImport("shell32.dll")]
+    public static extern void SHChangeNotify(int wEventId, int uFlags, IntPtr dwItem1, IntPtr dwItem2);
+}
+"@ -ErrorAction SilentlyContinue
+    [KadrShellRefresh]::SHChangeNotify(0x08000000, 0x0000, [IntPtr]::Zero, [IntPtr]::Zero)
+} catch {}

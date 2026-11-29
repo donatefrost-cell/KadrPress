@@ -1,5 +1,6 @@
 param(
-    [string]$OutDir = (Join-Path $PSScriptRoot "assets")
+    [string]$OutDir = (Join-Path $PSScriptRoot "assets"),
+    [string]$PreviewSheetPath = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -28,85 +29,102 @@ function Render-KadrPressIconBitmap([int]$size) {
     $g.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
     $g.Clear([System.Drawing.Color]::Transparent)
 
-    $pad = $size * 0.055
+    $pad = $size * 0.05
     $box = $size - ($pad * 2)
-    $radius = $size * 0.22
+    $radius = $size * 0.25
 
-    # Base rounded-square broadcast chassis (#161920 -> #1D232E)
+    # Vibrant Material You diagonal squircle gradient (#4869FF -> #9C48E8)
     $bgPath = New-RoundedRectPath $pad $pad $box $box $radius
     $bgBrush = New-Object System.Drawing.Drawing2D.LinearGradientBrush(
         [System.Drawing.PointF]::new($pad, $pad),
         [System.Drawing.PointF]::new($pad + $box, $pad + $box),
-        [System.Drawing.Color]::FromArgb(255, 29, 34, 43),
-        [System.Drawing.Color]::FromArgb(255, 16, 19, 26)
+        [System.Drawing.Color]::FromArgb(255, 72, 105, 255),
+        [System.Drawing.Color]::FromArgb(255, 168, 74, 232)
     )
     $g.FillPath($bgBrush, $bgPath)
 
-    # Outer hairline metallic border
-    $borderPen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(95, 130, 165, 230), [Math]::Max(1.0, $size * 0.032))
-    $g.DrawPath($borderPen, $bgPath)
-
-    # Inner recessed frame well (#12151B)
-    $wellPad = $size * 0.17
-    $wellBox = $size - ($wellPad * 2)
-    $wellPath = New-RoundedRectPath $wellPad $wellPad $wellBox $wellBox ($size * 0.12)
-    $wellBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, 14, 17, 23))
-    $g.FillPath($wellBrush, $wellPath)
-
-    # Cobalt-blue compression brackets (> | <) in #4F8BFF
-    $cobalt = [System.Drawing.Color]::FromArgb(255, 79, 139, 255)
-    $stroke = [Math]::Max(1.6, $size * 0.088)
-    $pen = New-Object System.Drawing.Pen($cobalt, $stroke)
-    $pen.StartCap = [System.Drawing.Drawing2D.LineCap]::Round
-    $pen.EndCap = [System.Drawing.Drawing2D.LineCap]::Round
-    $pen.LineJoin = [System.Drawing.Drawing2D.LineJoin]::Round
-
-    $cy = $size * 0.50
-    $leftOuter = $size * 0.24
-    $leftTip = $size * 0.40
-    $rightOuter = $size * 0.76
-    $rightTip = $size * 0.60
-    $armY = $size * 0.16
-
-    # Left chevron pushing inward (>)
-    $leftPts = [System.Drawing.PointF[]]@(
-        [System.Drawing.PointF]::new($leftOuter, $cy - $armY),
-        [System.Drawing.PointF]::new($leftTip, $cy),
-        [System.Drawing.PointF]::new($leftOuter, $cy + $armY)
+    # Subtle top-left inner sheen for depth
+    $g.SetClip($bgPath)
+    $sheenBrush = New-Object System.Drawing.Drawing2D.LinearGradientBrush(
+        [System.Drawing.PointF]::new($pad, $pad),
+        [System.Drawing.PointF]::new($pad, $pad + $box * 0.55),
+        [System.Drawing.Color]::FromArgb(56, 255, 255, 255),
+        [System.Drawing.Color]::FromArgb(0, 255, 255, 255)
     )
-    $g.DrawLines($pen, $leftPts)
+    $g.FillRectangle($sheenBrush, [float]$pad, [float]$pad, [float]$box, [float]($box * 0.55))
+    $g.ResetClip()
 
-    # Right chevron pushing inward (<)
-    $rightPts = [System.Drawing.PointF[]]@(
-        [System.Drawing.PointF]::new($rightOuter, $cy - $armY),
-        [System.Drawing.PointF]::new($rightTip, $cy),
-        [System.Drawing.PointF]::new($rightOuter, $cy + $armY)
+    # Crisp subtle glass rim
+    $rimPen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(72, 255, 255, 255), [Math]::Max(1.0, $size * 0.025))
+    $g.DrawPath($rimPen, $bgPath)
+
+    # Bold, clean rounded white Play triangle slightly upper-left
+    $playCx = $size * 0.44
+    $playCy = $size * 0.47
+    $playR = $size * 0.23
+    $playPts = [System.Drawing.PointF[]]@(
+        [System.Drawing.PointF]::new($playCx - $playR * 0.62, $playCy - $playR * 0.85),
+        [System.Drawing.PointF]::new($playCx + $playR * 0.96, $playCy),
+        [System.Drawing.PointF]::new($playCx - $playR * 0.62, $playCy + $playR * 0.85)
     )
-    $g.DrawLines($pen, $rightPts)
+    $playPath = New-Object System.Drawing.Drawing2D.GraphicsPath
+    $playPath.AddPolygon($playPts)
 
-    # Center compressed film-frame bar (#F1F4F9)
-    $barW = [Math]::Max(2.0, $size * 0.075)
-    $barH = $size * 0.42
-    $barX = ($size - $barW) / 2.0
-    $barY = ($size - $barH) / 2.0
-    $barPath = New-RoundedRectPath $barX $barY $barW $barH ($barW * 0.45)
-    $barBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, 241, 244, 249))
-    $g.FillPath($barBrush, $barPath)
+    $white = [System.Drawing.Color]::FromArgb(255, 255, 255, 255)
+    $playBrush = New-Object System.Drawing.SolidBrush($white)
+    $roundJoinPen = New-Object System.Drawing.Pen($white, [Math]::Max(1.5, $size * 0.075))
+    $roundJoinPen.LineJoin = [System.Drawing.Drawing2D.LineJoin]::Round
+    $g.FillPath($playBrush, $playPath)
+    $g.DrawPath($roundJoinPen, $playPath)
 
-    # Warm anodized brass tally dot (#D9A441) top-right inside chassis
-    $dotSize = [Math]::Max(2.0, $size * 0.105)
-    $dotX = $size * 0.72
-    $dotY = $size * 0.21
-    $dotBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, 217, 164, 65))
-    $g.FillEllipse($dotBrush, [float]$dotX, [float]$dotY, [float]$dotSize, [float]$dotSize)
+    # Bottom-right circular Mint-Emerald Compress Badge (#43E8B0 -> #1EC78F)
+    $badgeD = $size * 0.43
+    $badgeX = $size - $pad - $badgeD + ($size * 0.015)
+    $badgeY = $size - $pad - $badgeD + ($size * 0.015)
 
-    $dotBrush.Dispose()
-    $barBrush.Dispose()
-    $barPath.Dispose()
-    $pen.Dispose()
-    $wellBrush.Dispose()
-    $wellPath.Dispose()
-    $borderPen.Dispose()
+    # Subtle dark indigo cutout halo so badge pops cleanly
+    $haloPad = [Math]::Max(1.2, $size * 0.04)
+    $haloBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, 28, 22, 66))
+    $g.FillEllipse($haloBrush, [float]($badgeX - $haloPad), [float]($badgeY - $haloPad), [float]($badgeD + $haloPad * 2), [float]($badgeD + $haloPad * 2))
+
+    $badgeBrush = New-Object System.Drawing.Drawing2D.LinearGradientBrush(
+        [System.Drawing.PointF]::new($badgeX, $badgeY),
+        [System.Drawing.PointF]::new($badgeX + $badgeD, $badgeY + $badgeD),
+        [System.Drawing.Color]::FromArgb(255, 78, 240, 184),
+        [System.Drawing.Color]::FromArgb(255, 26, 198, 140)
+    )
+    $g.FillEllipse($badgeBrush, [float]$badgeX, [float]$badgeY, [float]$badgeD, [float]$badgeD)
+
+    # Crisp dark-indigo downward compression arrow inside badge
+    $bx = $badgeX + ($badgeD * 0.50)
+    $by = $badgeY + ($badgeD * 0.50)
+    $arrowStroke = [Math]::Max(1.4, $badgeD * 0.145)
+    $arrowPen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(255, 20, 18, 56), $arrowStroke)
+    $arrowPen.StartCap = [System.Drawing.Drawing2D.LineCap]::Round
+    $arrowPen.EndCap = [System.Drawing.Drawing2D.LineCap]::Round
+    $arrowPen.LineJoin = [System.Drawing.Drawing2D.LineJoin]::Round
+
+    $topY = $by - ($badgeD * 0.23)
+    $tipY = $by + ($badgeD * 0.14)
+    $wingX = $badgeD * 0.18
+    $wingY = $by - ($badgeD * 0.02)
+    $g.DrawLine($arrowPen, [float]$bx, [float]$topY, [float]$bx, [float]$tipY)
+    $g.DrawLines($arrowPen, [System.Drawing.PointF[]]@(
+        [System.Drawing.PointF]::new($bx - $wingX, $wingY),
+        [System.Drawing.PointF]::new($bx, $tipY),
+        [System.Drawing.PointF]::new($bx + $wingX, $wingY)
+    ))
+    $baseLineY = $by + ($badgeD * 0.25)
+    $g.DrawLine($arrowPen, [float]($bx - $wingX * 0.95), [float]$baseLineY, [float]($bx + $wingX * 0.95), [float]$baseLineY)
+
+    $arrowPen.Dispose()
+    $badgeBrush.Dispose()
+    $haloBrush.Dispose()
+    $roundJoinPen.Dispose()
+    $playBrush.Dispose()
+    $playPath.Dispose()
+    $rimPen.Dispose()
+    $sheenBrush.Dispose()
     $bgBrush.Dispose()
     $bgPath.Dispose()
     $g.Dispose()
@@ -126,7 +144,6 @@ function Write-MultiFrameIco([string]$icoPath, [int[]]$sizes) {
 
     $fs = [System.IO.File]::Create($icoPath)
     $bw = New-Object System.IO.BinaryWriter($fs)
-    # ICONDIR header: reserved=0, type=1 (ICO), count
     $bw.Write([uint16]0)
     $bw.Write([uint16]1)
     $bw.Write([uint16]$pngBlobs.Count)
@@ -135,12 +152,12 @@ function Write-MultiFrameIco([string]$icoPath, [int[]]$sizes) {
     foreach ($entry in $pngBlobs) {
         $sz = $entry.Size
         $dimByte = if ($sz -ge 256) { [byte]0 } else { [byte]$sz }
-        $bw.Write($dimByte)        # Width
-        $bw.Write($dimByte)        # Height
-        $bw.Write([byte]0)         # ColorCount
-        $bw.Write([byte]0)         # Reserved
-        $bw.Write([uint16]1)       # Planes
-        $bw.Write([uint16]32)      # BitCount
+        $bw.Write($dimByte)
+        $bw.Write($dimByte)
+        $bw.Write([byte]0)
+        $bw.Write([byte]0)
+        $bw.Write([uint16]1)
+        $bw.Write([uint16]32)
         $bw.Write([uint32]$entry.Bytes.Length)
         $bw.Write([uint32]$offset)
         $offset += $entry.Bytes.Length
@@ -155,11 +172,9 @@ function Write-MultiFrameIco([string]$icoPath, [int[]]$sizes) {
     $fs.Dispose()
 }
 
-# Generate multi-resolution ICO
 $icoFile = Join-Path $OutDir "KadrPress.ico"
-Write-MultiFrameIco -icoPath $icoFile -sizes @(16, 24, 32, 48, 256)
+Write-MultiFrameIco -icoPath $icoFile -sizes @(16, 24, 32, 48, 64, 256)
 
-# Generate MSIX PNG assets
 $pngTargets = @(
     @{ Name = "Square44x44Logo.png"; Size = 44 },
     @{ Name = "Square150x150Logo.png"; Size = 150 },
@@ -171,6 +186,30 @@ foreach ($t in $pngTargets) {
     $path = Join-Path $OutDir $t.Name
     $bmp.Save($path, [System.Drawing.Imaging.ImageFormat]::Png)
     $bmp.Dispose()
+}
+
+if ($PreviewSheetPath) {
+    $sheet = New-Object System.Drawing.Bitmap(760, 340, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+    $sg = [System.Drawing.Graphics]::FromImage($sheet)
+    $sg.Clear([System.Drawing.Color]::FromArgb(255, 22, 23, 30))
+    $lightBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, 242, 244, 248))
+    $sg.FillRectangle($lightBrush, 380, 0, 380, 340)
+
+    foreach ($panelX in @(24, 404)) {
+        $b256 = Render-KadrPressIconBitmap 256
+        $b64 = Render-KadrPressIconBitmap 64
+        $b32 = Render-KadrPressIconBitmap 32
+        $b16 = Render-KadrPressIconBitmap 16
+        $sg.DrawImage($b256, $panelX, 42, 200, 200)
+        $sg.DrawImage($b64, $panelX + 220, 48, 64, 64)
+        $sg.DrawImage($b32, $panelX + 220, 134, 32, 32)
+        $sg.DrawImage($b16, $panelX + 220, 186, 16, 16)
+        $b256.Dispose(); $b64.Dispose(); $b32.Dispose(); $b16.Dispose()
+    }
+    $lightBrush.Dispose()
+    $sg.Dispose()
+    $sheet.Save($PreviewSheetPath, [System.Drawing.Imaging.ImageFormat]::Png)
+    $sheet.Dispose()
 }
 
 Get-ChildItem $OutDir | Select-Object Name, Length

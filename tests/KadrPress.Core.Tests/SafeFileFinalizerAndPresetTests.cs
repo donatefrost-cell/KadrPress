@@ -95,4 +95,21 @@ public class SafeFileFinalizerAndPresetTests : IDisposable
         Assert.Equal("system", loaded.ThemeSeed);
         Assert.Equal("dark", loaded.ThemeMode);
     }
+
+    [Fact]
+    public void HardwareCapabilities_DetectGpuNameFast_And_CacheWorks()
+    {
+        var gpu = HardwareCapabilities.DetectGpuNameFast();
+        Assert.False(string.IsNullOrWhiteSpace(gpu));
+
+        var loc = FfmpegLocator.Locate();
+        if (loc.IsValid)
+        {
+            var caps1 = HardwareCapabilities.DetectAsync(loc.FfmpegPath!, _tempDir).GetAwaiter().GetResult();
+            var caps2 = HardwareCapabilities.DetectAsync(loc.FfmpegPath!, _tempDir).GetAwaiter().GetResult();
+            Assert.Equal(caps1.GpuDisplayName, caps2.GpuDisplayName);
+            Assert.Equal(caps1.HasHevcNvenc, caps2.HasHevcNvenc);
+            Assert.True(File.Exists(Path.Combine(_tempDir, "hw_cache.json")));
+        }
+    }
 }

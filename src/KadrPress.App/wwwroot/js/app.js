@@ -65,6 +65,35 @@
     };
   }
 
+  const ENUM_FIX_MAP = {
+    mode: { targetSizeMb: 'TargetSizeMb', qualityCrf: 'QualityCrf', targetPercent: 'TargetPercent', manualBitrateKbps: 'ManualBitrateKbps' },
+    acceleration: { autoGpu: 'AutoGpu', cpuOnly: 'CpuOnly' },
+    videoCodec: { h264: 'H264', h265: 'H265', av1: 'Av1', vp9: 'Vp9' },
+    container: { mp4: 'Mp4', mkv: 'Mkv', webm: 'Webm' },
+    speed: { fastest: 'Fastest', fast: 'Fast', balanced: 'Balanced', slow: 'Slow', best: 'Best' },
+    resolution: { original: 'Original', p2160: 'P2160', p1440: 'P1440', p1080: 'P1080', p720: 'P720', p480: 'P480', p360: 'P360', custom: 'Custom' },
+    fpsMode: { original: 'Original', cap: 'Cap', exact: 'Exact' },
+    bitDepth: { bit8: 'Bit8', bit10: 'Bit10' },
+    audioMode: { encode: 'Encode', copy: 'Copy', mute: 'Mute' },
+    audioCodec: { aac: 'Aac', opus: 'Opus', mp3: 'Mp3' },
+    audioChannels: { original: 'Original', stereo: 'Stereo', mono: 'Mono' },
+    rotation: { none: 'None', cw90: 'Cw90', ccw90: 'Ccw90', rot180: 'Rot180' },
+    denoise: { off: 'Off', light: 'Light', medium: 'Medium' },
+    outputAction: { saveCopy: 'SaveCopy', replaceOriginal: 'ReplaceOriginal' },
+    outputFolderMode: { dedicatedFolder: 'DedicatedFolder', customFolder: 'CustomFolder', sameFolder: 'SameFolder' }
+  };
+
+  function normalizeSettings(raw) {
+    const merged = { ...defaultSettings(), ...(raw || {}) };
+    Object.entries(ENUM_FIX_MAP).forEach(([key, map]) => {
+      const val = merged[key];
+      if (typeof val === 'string' && map[val]) {
+        merged[key] = map[val];
+      }
+    });
+    return merged;
+  }
+
   const $ = (id) => document.getElementById(id);
 
   function post(type, payload = {}) {
@@ -211,15 +240,14 @@
         applyAndPersistTheme(payload.themeSeed || 'system', payload.themeMode || 'dark', false);
 
         if (payload.lastSettings) {
-          state.settings = { ...defaultSettings(), ...payload.lastSettings };
+          state.settings = normalizeSettings(payload.lastSettings);
         }
         state.queue = payload.queue || [];
         if (payload.quickPreset) {
           const found = state.presets.find((p) => p.id === payload.quickPreset);
           if (found) {
             state.activePresetId = found.id;
-            state.settings = {
-              ...defaultSettings(),
+            state.settings = normalizeSettings({
               ...found.settings,
               outputAction: 'SaveCopy',
               outputFolderMode: state.settings.outputFolderMode,
@@ -227,7 +255,7 @@
               copySuffix: state.settings.copySuffix,
               recycleOriginalOnReplace: state.settings.recycleOriginalOnReplace,
               autoCopyToClipboard: state.settings.autoCopyToClipboard
-            };
+            });
           }
         }
         if (state.queue.length > 0) {
@@ -235,6 +263,7 @@
         }
         renderAll();
         requestEstimate();
+        requestAnimationFrame(() => post('ui:rendered'));
         break;
 
       case 'app:apply-preset':
@@ -307,9 +336,20 @@
           state.settings.outputFolderMode = 'CustomFolder';
           state.settings.customOutputFolder = payload.path;
           syncControlsFromSettings();
+          renderSettingsModal();
           requestEstimate();
           showToast(`Папка сохранения изменена: ${payload.path}`, 'success');
         }
+        break;
+
+      case 'folder:reset':
+        state.settings.outputFolderMode = 'DedicatedFolder';
+        state.settings.customOutputFolder = '';
+        if (payload.path) state.defaultOutputFolder = payload.path;
+        syncControlsFromSettings();
+        renderSettingsModal();
+        requestEstimate();
+        showToast(`Папка по умолчанию: ${state.defaultOutputFolder}`, 'success');
         break;
 
       case 'integration:updated': {
@@ -443,7 +483,7 @@
       trimStartSeconds: state.settings.trimStartSeconds,
       trimEndSeconds: state.settings.trimEndSeconds
     };
-    state.settings = { ...defaultSettings(), ...preset.settings, ...preserveOutput };
+    state.settings = normalizeSettings({ ...preset.settings, ...preserveOutput });
     renderPresets();
     syncControlsFromSettings();
     requestEstimate();
@@ -613,6 +653,8 @@
 
     const activePath = getActiveCopyFolderPath();
     $('inpActiveFolderPreview').value = activePath;
+    $('emptyDefaultDirLabel').textContent = activePath;
+    $('settingsDefaultFolderPath').textContent = activePath;
     $('destQuickBar').classList.toggle('hidden', s.outputAction !== 'SaveCopy');
     $('destQuickPath').textContent = activePath;
     $('destQuickPath').title = activePath;
@@ -916,6 +958,9 @@
   }
 
   function renderSettingsModal() {
+    const activeDir = getActiveCopyFolderPath();
+    $('settingsDefaultFolderPath').textContent = activeDir;
+    $('emptyDefaultDirLabel').textContent = activeDir;
     const st = state.integration;
     if (st) {
       $('statusModernMenu').textContent = `Главное меню Windows 11 (по ПКМ): ${st.modernWin11MenuInstalled ? '✓ Активно' : '✕ Не установлено'}`;
@@ -1189,7 +1234,13 @@
     bindSelect('selAudioStream', 'audioStreamIndex', Number);
     bindSelect('selRotation', 'rotation');
     bindSelect('selDenoise', 'denoise');
-    bindSelect('selOutFolderMode', 'outputFolderMode');
+    $('selOutFolderMode').onchange = (e) => {
+      state.settings.outputFolderMode = e.target.value;
+      post('folder:set-mode', { mode: state.settings.outputFolderMode });
+      syncControlsFromSettings();
+      renderSettingsModal();
+      requestEstimate();
+    };
 
     bindCheck('chkPreventUpscale', 'preventUpscale');
     bindCheck('chkHdrToSdr', 'hdrToSdr');
@@ -1225,8 +1276,12 @@
     };
     $('btnPickFolder').onclick = pickFolder;
     $('btnQuickChangeFolder').onclick = pickFolder;
+    $('btnEmptyChangeFolder').onclick = pickFolder;
+    $('btnSettingsPickFolder').onclick = pickFolder;
+    $('btnSettingsResetFolder').onclick = () => post('folder:reset-default');
     $('btnOpenActiveFolder').onclick = openActiveFolder;
     $('btnQuickOpenFolder').onclick = openActiveFolder;
+    $('btnSettingsOpenFolder').onclick = openActiveFolder;
 
     $('btnApplySuggestedRes').onclick = () => {
       if (!state.suggestedRes) return;
