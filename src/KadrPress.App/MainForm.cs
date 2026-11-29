@@ -52,14 +52,13 @@ public sealed class MainForm : Form
         _mediaServer.SetFfmpegPath(_locations.FfmpegPath);
 
         Text = "КадрПресс";
-        Width = 1260;
-        Height = 820;
-        MinimumSize = new Size(980, 680);
-        StartPosition = FormStartPosition.CenterScreen;
+        AutoScaleMode = AutoScaleMode.None;
         FormBorderStyle = FormBorderStyle.None;
         BackColor = Color.FromArgb(22, 25, 32);
         DoubleBuffered = true;
         Opacity = 0;
+
+        ApplyDpiAwareInitialBounds();
 
         _configSaveTimer = new System.Windows.Forms.Timer { Interval = 500 };
         _configSaveTimer.Tick += (_, _) => FlushPendingConfigSave();
@@ -837,6 +836,25 @@ public sealed class MainForm : Form
         _revealFailsafeTimer.Dispose();
         _encodeCts?.Cancel();
         _mediaServer.Dispose();
+    }
+
+    private void ApplyDpiAwareInitialBounds()
+    {
+        double scale = Math.Max(1.0, DeviceDpi / 96.0);
+        var work = Screen.FromPoint(Cursor.Position).WorkingArea;
+
+        int targetW = Math.Min((int)Math.Round(work.Width * 0.92), (int)Math.Round(1320 * scale));
+        int targetH = Math.Min((int)Math.Round(work.Height * 0.92), (int)Math.Round(850 * scale));
+
+        int minW = Math.Min(work.Width, (int)Math.Round(960 * scale));
+        int minH = Math.Min(work.Height, (int)Math.Round(640 * scale));
+
+        MinimumSize = new Size(minW, minH);
+        Size = new Size(Math.Max(minW, targetW), Math.Max(minH, targetH));
+        StartPosition = FormStartPosition.Manual;
+        Location = new Point(
+            work.Left + Math.Max(0, (work.Width - Width) / 2),
+            work.Top + Math.Max(0, (work.Height - Height) / 2));
     }
 
     private void ApplyDwmChrome(bool isDark = true)

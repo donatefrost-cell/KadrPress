@@ -9,18 +9,15 @@ $ErrorActionPreference = "Stop"
 $OutputEncoding = [System.Text.Encoding]::UTF8
 
 $RepoRoot = Split-Path -Parent $PSScriptRoot
-$IsRunningFromInstallDir = -not (Test-Path (Join-Path $RepoRoot "KadrPress.sln"))
-if ($IsRunningFromInstallDir) {
-    $SkipBuild = $true
-}
-
+$IsSourceRepo = (Test-Path (Join-Path $RepoRoot "KadrPress.sln")) -and (-not $SkipBuild)
+$IsRunningInsideInstallDir = ($PSScriptRoot.TrimEnd('\') -eq $InstallDir.TrimEnd('\'))
 $VideoExts = @(".mp4", ".mkv", ".mov", ".avi", ".webm", ".wmv", ".flv", ".m4v", ".ts", ".mts", ".m2ts", ".3gp", ".ogv", ".mpeg", ".mpg")
 
 if (-not (Test-Path $InstallDir)) {
     New-Item -ItemType Directory -Path $InstallDir -Force | Out-Null
 }
 
-if (-not $SkipBuild) {
+if ($IsSourceRepo) {
     Write-Host "[1/6] Сборка KadrPress.App (Release win-x64)..." -ForegroundColor Cyan
     $appProj = Join-Path $RepoRoot "src\KadrPress.App\KadrPress.App.csproj"
     $publishDir = Join-Path $RepoRoot "publish\win-x64"
@@ -43,10 +40,33 @@ if (-not $SkipBuild) {
     $assetsDest = Join-Path $InstallDir "Assets"
     if (-not (Test-Path $assetsDest)) { New-Item -ItemType Directory -Path $assetsDest -Force | Out-Null }
     Copy-Item -Path (Join-Path $RepoRoot "installer\assets\*.png") -Destination $assetsDest -Force
+} elseif (-not $IsRunningInsideInstallDir -and (Test-Path (Join-Path $PSScriptRoot "KadrPress.exe"))) {
+    Write-Host "[1/6] Установка файлов КадрПресс в $InstallDir..." -ForegroundColor Cyan
+    $running = Get-Process -Name "KadrPress" -ErrorAction SilentlyContinue
+    if ($running) {
+        $running | Stop-Process -Force
+        Start-Sleep -Milliseconds 400
+    }
+    Copy-Item -Path (Join-Path $PSScriptRoot "*") -Destination $InstallDir -Recurse -Force
 }
 
 $ExePath = Join-Path $InstallDir "KadrPress.exe"
 $IcoPath = Join-Path $InstallDir "KadrPress.ico"
+
+# Check FFmpeg availability for end-users
+$hasFfmpeg = [bool](Get-Command "ffmpeg.exe" -ErrorAction SilentlyContinue)
+if (-not $hasFfmpeg) {
+    $wingetFfmpeg = Join-Path $env:LOCALAPPDATA "Microsoft\WinGet\Links\ffmpeg.exe"
+    $hasFfmpeg = Test-Path $wingetFfmpeg
+}
+if (-not $hasFfmpeg -and -not $IsRunningInsideInstallDir) {
+    if (Get-Command "winget" -ErrorAction SilentlyContinue) {
+        Write-Host "FFmpeg не найден в системе — устанавливаю через winget (Gyan.FFmpeg)..." -ForegroundColor Yellow
+        winget install -e --id Gyan.FFmpeg --accept-source-agreements --accept-package-agreements
+    } else {
+        Write-Warning "FFmpeg не найден. Установите FFmpeg (например: winget install Gyan.FFmpeg) или укажите путь в настройках КадрПресс."
+    }
+}
 
 Write-Host "[4/6] Регистрация классического контекстного меню Проводника (HKCU)..." -ForegroundColor Cyan
 $MenuItems = @(
@@ -93,7 +113,7 @@ foreach ($ext in $VideoExts) {
     }
 }
 
-Write-Host "[5/6] Создание ярлыка в меню Пуск..." -ForegroundColor Cyan
+Write-Host "[5/6] Создание ярлыка и папки сохранения..." -ForegroundColor Cyan
 $StartMenuShortcut = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\КадрПресс.lnk"
 $wsh = New-Object -ComObject WScript.Shell
 $sc = $wsh.CreateShortcut($StartMenuShortcut)
@@ -108,14 +128,15 @@ if (-not (Test-Path $DefaultVideosOutDir)) {
     New-Item -ItemType Directory -Path $DefaultVideosOutDir -Force | Out-Null
 }
 
-Write-Host "[6/6] Сборка и регистрация Sparse MSIX для главного меню Windows 11..." -ForegroundColor Cyan
-$sdkBin = "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64"
-$makeAppx = Join-Path $sdkBin "makeappx.exe"
-$signTool = Join-Path $sdkBin "signtool.exe"
+Write-Host "[6/6] Регистрация Sparse MSIX для главного меню Windows 11..." -ForegroundColor Cyan
 $msixPath = Join-Path $InstallDir "KadrPressSparse.msix"
 $cerPath = Join-Path $InstallDir "KadrPressLocal.cer"
 
-if ((Test-Path $makeAppx) -and (Test-Path $signTool)) {
+$sdkRoot = "C:\Program Files (x86)\Windows Kits\10\bin"
+$makeAppx = if (Test-Path $sdkRoot) { Get-ChildItem $sdkRoot -Recurse -Filter "makeappx.exe" -ErrorAction SilentlyContinue | Where-Object { $_.FullName -match "\\x64\\" } | Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName } else { $null }
+$signTool = if (Test-Path $sdkRoot) { Get-ChildItem $sdkRoot -Recurse -Filter "signtool.exe" -ErrorAction SilentlyContinue | Where-Object { $_.FullName -match "\\x64\\" } | Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName } else { $null }
+
+if ($IsSourceRepo -and $makeAppx -and $signTool) {
     $stage = Join-Path $env:TEMP ("KadrPressMsixStage_" + [Guid]::NewGuid().ToString("N").Substring(0, 8))
     New-Item -ItemType Directory -Path (Join-Path $stage "Assets") -Force | Out-Null
     Copy-Item -Path (Join-Path $InstallDir "AppxManifest.xml") -Destination $stage -Force
@@ -140,9 +161,13 @@ if ((Test-Path $makeAppx) -and (Test-Path $signTool)) {
     Export-Certificate -Cert $cert -FilePath $cerPath -Force | Out-Null
     & $signTool sign /fd SHA256 /sha1 $cert.Thumbprint $msixPath | Out-Null
     if ($LASTEXITCODE -ne 0) { throw "signtool.exe завершился с ошибкой $LASTEXITCODE" }
+}
 
-    $trustedPeople = Test-Path "Cert:\LocalMachine\TrustedPeople\$($cert.Thumbprint)"
-    $trustedRoot = Test-Path "Cert:\LocalMachine\Root\$($cert.Thumbprint)"
+if ((Test-Path $msixPath) -and (Test-Path $cerPath)) {
+    $cerObj = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2($cerPath)
+    $thumb = $cerObj.Thumbprint
+    $trustedPeople = Test-Path "Cert:\LocalMachine\TrustedPeople\$thumb"
+    $trustedRoot = Test-Path "Cert:\LocalMachine\Root\$thumb"
     if (-not ($trustedPeople -and $trustedRoot)) {
         if (-not $SkipModernMenuTrustPrompt) {
             Write-Host "Требуется 1 раз подтвердить UAC для доверия локальному сертификату главного меню Windows 11..." -ForegroundColor Yellow
@@ -151,7 +176,7 @@ if ((Test-Path $makeAppx) -and (Test-Path $signTool)) {
         }
     }
 
-    $trustedNow = (Test-Path "Cert:\LocalMachine\TrustedPeople\$($cert.Thumbprint)") -or (Test-Path "Cert:\LocalMachine\Root\$($cert.Thumbprint)")
+    $trustedNow = (Test-Path "Cert:\LocalMachine\TrustedPeople\$thumb") -or (Test-Path "Cert:\LocalMachine\Root\$thumb")
     if ($trustedNow) {
         $existingPkg = Get-AppxPackage -Name "KadrPress.ShellExtension" -ErrorAction SilentlyContinue
         if ($existingPkg) {
@@ -166,12 +191,11 @@ if ((Test-Path $makeAppx) -and (Test-Path $signTool)) {
         Write-Warning "Сертификат KadrPressLocal.cer не добавлен в доверенные — классическое меню (Shift+ПКМ) уже работает, а для главного меню Windows 11 запустите install.ps1 и нажмите «Да» в UAC."
     }
 } else {
-    Write-Warning "Windows SDK (makeappx/signtool) не найден — установлено классическое меню Проводника."
+    Write-Warning "Пакет KadrPressSparse.msix не найден — установлено только классическое меню Проводника."
 }
 
 Write-Host "Установка КадрПресс в $InstallDir завершена!" -ForegroundColor Green
 
-# Notify Windows Shell so updated KadrPress.ico appears immediately in Explorer & Start Menu
 try {
     Add-Type -TypeDefinition @"
 using System;

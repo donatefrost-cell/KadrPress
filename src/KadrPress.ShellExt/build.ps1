@@ -4,9 +4,31 @@ param(
 
 $ErrorActionPreference = "Stop"
 
-$vcvars = "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat"
-if (-not (Test-Path $vcvars)) {
-    throw "vcvars64.bat not found at $vcvars"
+function Find-VcVars64 {
+    $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+    if (Test-Path $vswhere) {
+        $installPaths = & $vswhere -all -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath 2>$null
+        foreach ($p in $installPaths) {
+            $candidate = Join-Path $p "VC\Auxiliary\Build\vcvars64.bat"
+            if (Test-Path $candidate) { return $candidate }
+        }
+    }
+
+    $fallbacks = @(
+        "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat",
+        "C:\Program Files\Microsoft Visual Studio\2022\Professional\VC\Auxiliary\Build\vcvars64.bat",
+        "C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvars64.bat",
+        "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat"
+    )
+    foreach ($f in $fallbacks) {
+        if (Test-Path $f) { return $f }
+    }
+    return $null
+}
+
+$vcvars = Find-VcVars64
+if (-not $vcvars) {
+    throw "Visual Studio C++ x64 build tools (vcvars64.bat) not found."
 }
 
 if (-not (Test-Path $OutDir)) {
@@ -24,5 +46,4 @@ if ($LASTEXITCODE -ne 0) {
     throw "Compilation of KadrPressShellExt.dll failed with exit code $LASTEXITCODE"
 }
 
-# Clean up intermediate .obj/.exp/.lib in OutDir if desired, keep .dll
 Get-ChildItem $OutDir -Filter "KadrPressShellExt.*" | Select-Object Name, Length

@@ -2,7 +2,7 @@
 
 **Date:** 2026-11-28
 **Platform:** Windows 11 x64 (Build 26300+)
-**Install Location:** `C:\Users\frost\AppData\Local\Programs\KadrPress`
+**Install Location:** `%LocalAppData%\Programs\KadrPress`
 
 ## 1. Architecture Overview
 - **Zero-Daemon Explorer Integration:** A lightweight native 64-bit C++ COM DLL (`KadrPressShellExt.dll`) implementing `IExplorerCommand` + `IEnumExplorerCommand` registered both via a locally signed Sparse MSIX package (`KadrPress.ShellExtension` with `uap10:AllowExternalContent=true`) for the Windows 11 top-level right-click menu AND via `HKCU\Software\Classes\SystemFileAssociations` for the classic cascading menu.

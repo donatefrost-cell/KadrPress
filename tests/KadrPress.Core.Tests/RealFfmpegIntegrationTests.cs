@@ -49,6 +49,7 @@ public class RealFfmpegIntegrationTests : IDisposable
     }
 
     [Fact]
+    [Trait("Category", "Integration")]
     public async Task RealFfmpeg_NvencHevc_NvencAv1_NvencTargetSize_And_CpuTwoPass_AllSucceed()
     {
         var loc = FfmpegLocator.Locate();

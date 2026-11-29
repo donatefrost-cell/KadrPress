@@ -13,7 +13,7 @@
     selectedItemId: null,
     isEncoding: false,
     settings: defaultSettings(),
-    defaultOutputFolder: 'C:\\Users\\frost\\Videos\\КадрПресс',
+    defaultOutputFolder: 'Видео\\КадрПресс',
     windowsAccentHex: '#4F8BFF',
     themeSeed: 'system',
     themeMode: 'dark',
@@ -1014,6 +1014,12 @@
       e.stopPropagation();
       $('themePopover').classList.toggle('open');
     };
+    $('presetGrid').addEventListener('wheel', (e) => {
+      if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+        $('presetGrid').scrollLeft += e.deltaY;
+        e.preventDefault();
+      }
+    }, { passive: false });
     $('btnThemeMode').onclick = () => {
       const nextMode = state.themeMode === 'dark' ? 'light' : 'dark';
       applyAndPersistTheme(state.themeSeed, nextMode, true);
@@ -1399,8 +1405,8 @@
     handleHostEvent('app:state', {
       capabilities: { hasAnyGpu: true, hasAnyNvenc: true, gpuDisplayName: 'NVIDIA GeForce RTX 4070 Laptop GPU' },
       ffmpeg: { isValid: true, ffmpegPath: 'C:\\ffmpeg\\ffmpeg.exe' },
-      integration: { modernWin11MenuInstalled: true, classicMenuInstalled: true, installDirectory: 'C:\\Users\\frost\\AppData\\Local\\Programs\\KadrPress' },
-      defaultOutputFolder: 'C:\\Users\\frost\\Videos\\КадрПресс',
+      integration: { modernWin11MenuInstalled: true, classicMenuInstalled: true, installDirectory: '%LocalAppData%\\Programs\\KadrPress' },
+      defaultOutputFolder: 'C:\\Users\\User\\Videos\\КадрПресс',
       windowsAccentHex: '#9A0089',
       themeSeed: demoSeed,
       themeMode: demoTheme,
@@ -1414,7 +1420,7 @@
         {
           id: 'demo1',
           fileName: 'gameplay_recording_4k60.mp4',
-          filePath: 'C:\\Users\\frost\\Desktop\\gameplay_recording_4k60.mp4',
+          filePath: 'C:\\Users\\User\\Desktop\\gameplay_recording_4k60.mp4',
           status: 'ready',
           probe: {
             width: 1920, height: 1080, fps: 60, videoCodec: 'h264', fileSizeBytes: 184 * 1024 * 1024,

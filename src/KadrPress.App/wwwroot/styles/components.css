@@ -153,6 +153,8 @@
 
 /* Video Monitor Card */
 .monitor-card {
+  flex: 1.25;
+  min-height: 280px;
   background: var(--md-sys-color-surface-container-low);
   border-radius: var(--md-shape-lg);
   overflow: hidden;
@@ -164,8 +166,9 @@
 .monitor-viewport {
   position: relative;
   width: 100%;
-  aspect-ratio: 16 / 9;
-  max-height: 280px;
+  flex: 1;
+  min-height: 200px;
+  max-height: 390px;
   background: #0a0b0e;
   display: flex;
   align-items: center;
@@ -300,6 +303,7 @@
 
 .trim-inputs {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
@@ -309,6 +313,7 @@
 
 .trim-pair {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
 }
@@ -471,8 +476,9 @@
 
 /* Queue Card */
 .queue-card {
-  flex: 1;
-  min-height: 110px;
+  flex: 0.75;
+  min-height: 112px;
+  max-height: 195px;
   background: var(--md-sys-color-surface-container-low);
   border-radius: var(--md-shape-lg);
   display: flex;
@@ -562,14 +568,18 @@
   margin-bottom: 8px;
 }
 
-/* M3 Filter Chips */
+/* M3 Filter Chips (Compact horizontal rail so all settings fit cleanly) */
 .preset-grid {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+  gap: 7px;
+  padding-bottom: 6px;
 }
 
 .preset-pill {
+  flex-shrink: 0;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -583,6 +593,7 @@
   font-size: 12px;
   font-weight: 550;
   cursor: pointer;
+  white-space: nowrap;
   transition: all 140ms ease;
 }
 
